@@ -19,5 +19,11 @@
   "defeat": "Поражение",
   "score": "Очки",
   "record": "Рекорд",
-  "playAgain": "Играть снова"
+  "playAgain": "Играть снова",
+  "hud.hearts": "Ёлка",
+  "hud.snow": "Снег",
+  "hud.level": "Уровень",
+  "hud.turn": "Ход",
+  "hud.score": "Очки",
+  "hud.king": "Мышиный Король"
 }
