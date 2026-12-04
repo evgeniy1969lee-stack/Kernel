@@ -40,5 +40,13 @@
   "tutorial.selectSnowball": "«Қар домалату» әрекетін таңда.",
   "tutorial.hitMouse": "Қарды тышқанға қарай домалат.",
   "tutorial.complete": "Оқыту аяқталды!",
-  "tutorial.next": "Әрі қарай"
+  "tutorial.next": "Әрі қарай",
+  "records.place": "Орын",
+  "records.name": "Аты",
+  "records.score": "Ұпай",
+  "records.empty": "Әзірге рекордтар жоқ",
+  "records.defaultName": "Шақылдақ",
+  "records.qualified": "Сіз үздік бестікке кірдіңіз!",
+  "records.notQualified": "Сіз үздік бестікке кірмедіңіз.",
+  "records.unavailable": "Рекордтар қолжетімсіз."
 }
