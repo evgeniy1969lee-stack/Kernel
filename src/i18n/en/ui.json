@@ -1,0 +1,23 @@
+{
+  "gameTitle": "The Nutcracker: Snow Decides Everything",
+  "play": "Play",
+  "howToPlay": "How to Play",
+  "close": "Close",
+  "language": "Language",
+  "soundOn": "Sound On",
+  "soundOff": "Sound Off",
+  "rulesTitle": "How to Play",
+  "ruleGoal": "Protect the tree from the mice.",
+  "ruleTurn": "Take one action each turn, then the mice move forward.",
+  "ruleSnow": "Use snow to make snowballs, snowdrifts and snowmen.",
+  "ruleIce": "Push mice onto ice to stun them.",
+  "ruleHeat": "Snowdrifts melt near the fireplace.",
+  "pause": "Paused",
+  "resume": "Resume",
+  "mainMenu": "Main Menu",
+  "victory": "Victory!",
+  "defeat": "Defeat",
+  "score": "Score",
+  "record": "Best Score",
+  "playAgain": "Play Again"
+}
