@@ -1,0 +1,145 @@
+import { MUSIC_KEYS, type MusicKey, type SfxKey } from './keys';
+
+export const MUSIC_VOLUME = 0.3;
+export const SFX_VOLUME = 1.0;
+export const MUTE_STORAGE_KEY = 'nutcracker_audio_muted';
+
+export interface PlayableSound {
+  play(config?: { volume?: number; loop?: boolean }): boolean | void;
+  stop(): boolean | void;
+  destroy(): void;
+}
+
+export interface SoundManagerLike {
+  mute: boolean;
+  play(key: string, extra?: { volume?: number; loop?: boolean }): boolean | void;
+  add(key: string, config?: { volume?: number; loop?: boolean }): PlayableSound;
+  get?(key: string): PlayableSound | null;
+}
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+function getDefaultStorage(): StorageLike | null {
+  try {
+    if (typeof globalThis !== 'undefined' && 'localStorage' in globalThis && globalThis.localStorage) {
+      return globalThis.localStorage;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Централизованный менеджер звука и музыки (D6).
+ * Громкость музыки 30%, эффектов 100%, состояние mute сохраняется в localStorage.
+ */
+export class AudioManager {
+  private sound: SoundManagerLike | null = null;
+  private storage: StorageLike | null;
+  private muted: boolean;
+  private currentMusicKey: MusicKey | null = null;
+  private currentMusicTrack: PlayableSound | null = null;
+
+  constructor(sound?: SoundManagerLike | null, storage?: StorageLike | null) {
+    this.storage = storage === undefined ? getDefaultStorage() : storage;
+    this.muted = this.readMutedFromStorage();
+    if (sound) {
+      this.attachSoundManager(sound);
+    }
+  }
+
+  private readMutedFromStorage(): boolean {
+    try {
+      return this.storage?.getItem(MUTE_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  private writeMutedToStorage(muted: boolean): void {
+    try {
+      this.storage?.setItem(MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+    } catch {
+      // Игнорируем ошибку в приватном режиме браузера
+    }
+  }
+
+  /** Подключает Phaser SoundManager (например, `scene.sound`). */
+  attachSoundManager(sound: SoundManagerLike): void {
+    this.sound = sound;
+    this.sound.mute = this.muted;
+  }
+
+  /** Проигрывает звуковой эффект на громкости 100%. */
+  playSfx(key: SfxKey): void {
+    if (!this.sound || this.muted) return;
+    try {
+      this.sound.play(key, { volume: SFX_VOLUME });
+    } catch {
+      // Не ломаем игру, если конкретный ключ ещё не загружен
+    }
+  }
+
+  /** Переключает фоновую музыку на громкости 30%. */
+  playMusic(key: MusicKey): void {
+    if (this.currentMusicKey === key && this.currentMusicTrack) {
+      return;
+    }
+
+    this.stopMusic();
+    this.currentMusicKey = key;
+
+    if (!this.sound) return;
+
+    try {
+      const loop = key !== MUSIC_KEYS.result;
+      const track = this.sound.add(key, { volume: MUSIC_VOLUME, loop });
+      track.play({ volume: MUSIC_VOLUME, loop });
+      this.currentMusicTrack = track;
+    } catch {
+      this.currentMusicTrack = null;
+    }
+  }
+
+  /** Останавливает текущую фоновую музыку. */
+  stopMusic(): void {
+    if (this.currentMusicTrack) {
+      try {
+        this.currentMusicTrack.stop();
+        this.currentMusicTrack.destroy();
+      } catch {
+        // Игнорируем, если трек уже освобождён
+      }
+      this.currentMusicTrack = null;
+    }
+    this.currentMusicKey = null;
+  }
+
+  /** Включает или выключает звук и сохраняет состояние в localStorage. */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.sound) {
+      this.sound.mute = muted;
+    }
+    this.writeMutedToStorage(muted);
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  toggleMute(): boolean {
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+
+  getCurrentMusic(): MusicKey | null {
+    return this.currentMusicKey;
+  }
+}
+
+export const audioManager = new AudioManager();
