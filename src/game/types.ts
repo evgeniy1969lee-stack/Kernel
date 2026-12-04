@@ -2,7 +2,7 @@
 // Этот файл владеет Жанзак. Меняется только с его согласия.
 // Без импортов Phaser: логика должна тестироваться в Node.
 
-import type { Grid } from './Grid.ts';
+import type { Grid } from './Grid';
 
 export interface Pos {
   x: number;

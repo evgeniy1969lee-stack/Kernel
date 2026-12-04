@@ -2,7 +2,7 @@
 // Grid неизменяемый: set() возвращает новую сетку, а не меняет старую.
 // Так состояние игры можно сравнивать и откатывать.
 
-import type { Pos, Tile } from './types.ts';
+import type { Pos, Tile } from './types';
 
 export type Dir = { dx: -1 | 0 | 1; dy: -1 | 0 | 1 };
 
