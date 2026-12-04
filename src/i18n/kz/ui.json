@@ -27,5 +27,12 @@
   "hud.score": "Ұпай",
   "hud.king": "Тышқан патшасы",
   "rotatePhone": "Телефонды бұрыңыз",
-  "rotatePhoneHint": "Ойын көлденең бағытта ашылады."
+  "rotatePhoneHint": "Ойын көлденең бағытта ашылады.",
+  "actions.rollSnowball": "Қар домалату",
+  "actions.buildSnowdrift": "Қар үйіндісін жасау",
+  "actions.pushToIce": "Мұзға итеру",
+  "actions.placeSnowman": "Аққала",
+  "actions.snow": "Қар",
+  "actions.used": "Қолданылды",
+  "actions.snowmanCount": "Аққалалар"
 }

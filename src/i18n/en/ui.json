@@ -27,5 +27,12 @@
   "hud.score": "Score",
   "hud.king": "Mouse King",
   "rotatePhone": "Turn your phone",
-  "rotatePhoneHint": "The game plays in landscape orientation."
+  "rotatePhoneHint": "The game plays in landscape orientation.",
+  "actions.rollSnowball": "Roll Snowball",
+  "actions.buildSnowdrift": "Build Snowdrift",
+  "actions.pushToIce": "Push onto Ice",
+  "actions.placeSnowman": "Snowman",
+  "actions.snow": "Snow",
+  "actions.used": "Used",
+  "actions.snowmanCount": "Snowmen"
 }
