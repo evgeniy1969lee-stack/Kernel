@@ -1,0 +1,138 @@
+import Phaser from 'phaser';
+import { button as theme, spacing, typography } from './theme';
+
+export interface ButtonConfig {
+  x: number;
+  y: number;
+  text: string;
+  onClick: () => void;
+  width?: number;
+  height?: number;
+  enabled?: boolean;
+}
+
+type ButtonState = keyof typeof theme.states;
+
+export class Button extends Phaser.GameObjects.Container {
+  private readonly background: Phaser.GameObjects.Graphics;
+  private readonly label: Phaser.GameObjects.Text;
+  private readonly onClick: () => void;
+  private enabled = true;
+  private hovered = false;
+  private pressedPointer: number | null = null;
+
+  constructor(scene: Phaser.Scene, config: ButtonConfig) {
+    super(scene, config.x, config.y);
+
+    const width = config.width ?? theme.width;
+    const height = config.height ?? theme.height;
+    this.onClick = config.onClick;
+    this.background = scene.add.graphics();
+    this.label = scene.add.text(0, 0, config.text, {
+      fontFamily: typography.bodyFontFamily,
+      fontSize: `${typography.sizes.button}px`,
+      color: typography.color,
+      align: 'center',
+    }).setOrigin(0.5);
+
+    this.add([this.background, this.label]);
+    this.setSize(width, height);
+    this.setInteractive(new Phaser.Geom.Rectangle(0, 0, width, height), Phaser.Geom.Rectangle.Contains);
+    this.on('pointerover', this.handleOver, this);
+    this.on('pointerout', this.handleOut, this);
+    this.on('pointerdown', this.handleDown, this);
+    this.on('pointerup', this.handleUp, this);
+    scene.input.on('pointerup', this.handleGlobalUp, this);
+    scene.input.on('pointerupoutside', this.handleGlobalUp, this);
+    scene.add.existing(this);
+
+    this.fitText();
+    this.setEnabled(config.enabled ?? true);
+  }
+
+  setText(text: string): this {
+    this.label.setText(text);
+    this.fitText();
+    return this;
+  }
+
+  setEnabled(enabled: boolean): this {
+    this.enabled = enabled;
+    this.pressedPointer = null;
+    this.hovered = false;
+    if (enabled) this.setInteractive();
+    else this.disableInteractive();
+    this.draw();
+    return this;
+  }
+
+  override setVisible(value: boolean): this {
+    super.setVisible(value);
+    if (!value) {
+      this.pressedPointer = null;
+      this.hovered = false;
+      if (this.background) this.draw();
+    }
+    return this;
+  }
+
+  override destroy(fromScene?: boolean): void {
+    if (!this.scene) return;
+    this.scene.input.off('pointerup', this.handleGlobalUp, this);
+    this.scene.input.off('pointerupoutside', this.handleGlobalUp, this);
+    super.destroy(fromScene);
+  }
+
+  private handleOver(): void {
+    if (!this.enabled) return;
+    this.hovered = true;
+    this.draw();
+  }
+
+  private handleOut(pointer: Phaser.Input.Pointer): void {
+    this.hovered = false;
+    if (this.pressedPointer === pointer.id) this.pressedPointer = null;
+    this.draw();
+  }
+
+  private handleDown(pointer: Phaser.Input.Pointer): void {
+    if (!this.enabled || !this.visible || this.pressedPointer !== null) return;
+    if (!pointer.wasTouch && pointer.button !== 0) return;
+    this.pressedPointer = pointer.id;
+    this.draw();
+  }
+
+  private handleUp(pointer: Phaser.Input.Pointer): void {
+    if (!this.enabled || !this.visible || this.pressedPointer !== pointer.id) return;
+    this.pressedPointer = null;
+    this.draw();
+    if (!pointer.wasCanceled && (pointer.wasTouch || pointer.button === 0)) this.onClick();
+  }
+
+  private handleGlobalUp(pointer: Phaser.Input.Pointer): void {
+    if (this.pressedPointer !== pointer.id) return;
+    this.pressedPointer = null;
+    this.draw();
+  }
+
+  private fitText(): void {
+    this.label.setScale(1);
+    const maxWidth = Math.max(1, this.width - spacing.md * 2);
+    const maxHeight = Math.max(1, this.height - spacing.sm * 2);
+    this.label.setScale(Math.min(1, maxWidth / this.label.width, maxHeight / this.label.height));
+  }
+
+  private draw(): void {
+    const state: ButtonState = !this.enabled ? 'disabled'
+      : this.pressedPointer !== null ? 'pressed'
+        : this.hovered ? 'hover' : 'normal';
+    const style = theme.states[state];
+    const inset = theme.borderWidth / 2;
+    this.background.clear();
+    this.background.fillStyle(style.fill, style.alpha);
+    this.background.lineStyle(theme.borderWidth, style.border, style.alpha);
+    this.background.fillRoundedRect(-this.width / 2 + inset, -this.height / 2 + inset, this.width - theme.borderWidth, this.height - theme.borderWidth, theme.radius);
+    this.background.strokeRoundedRect(-this.width / 2 + inset, -this.height / 2 + inset, this.width - theme.borderWidth, this.height - theme.borderWidth, theme.radius);
+    this.label.setColor(this.enabled ? typography.color : typography.disabledColor);
+  }
+}
