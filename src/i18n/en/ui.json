@@ -34,5 +34,11 @@
   "actions.placeSnowman": "Snowman",
   "actions.snow": "Snow",
   "actions.used": "Used",
-  "actions.snowmanCount": "Snowmen"
+  "actions.snowmanCount": "Snowmen",
+  "tutorial.selectAction": "Choose an action.",
+  "tutorial.pushToIce": "Push the mouse onto the ice — it will slip.",
+  "tutorial.selectSnowball": "Choose “Roll Snowball”.",
+  "tutorial.hitMouse": "Roll the snowball at the mouse.",
+  "tutorial.complete": "Tutorial complete!",
+  "tutorial.next": "Next"
 }

@@ -34,5 +34,11 @@
   "actions.placeSnowman": "Аққала",
   "actions.snow": "Қар",
   "actions.used": "Қолданылды",
-  "actions.snowmanCount": "Аққалалар"
+  "actions.snowmanCount": "Аққалалар",
+  "tutorial.selectAction": "Әрекетті таңда.",
+  "tutorial.pushToIce": "Тышқанды мұзға итер — ол тайып кетеді.",
+  "tutorial.selectSnowball": "«Қар домалату» әрекетін таңда.",
+  "tutorial.hitMouse": "Қарды тышқанға қарай домалат.",
+  "tutorial.complete": "Оқыту аяқталды!",
+  "tutorial.next": "Әрі қарай"
 }
