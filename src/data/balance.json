@@ -1,0 +1,17 @@
+{
+  "hearts": 4,
+  "snow": { "start": 4, "perTurn": 2, "max": 8 },
+  "actions": {
+    "rollSnowball": { "cost": 1 },
+    "buildSnowdrift": { "cost": 2, "meltTurns": 2 },
+    "pushToIce": { "cost": 0, "perTurn": 1, "stunTurns": 1 },
+    "placeSnowman": { "cost": 3, "maxPerLevel": 2, "range": 3 }
+  },
+  "mice": {
+    "normal": { "hp": 1, "stepsPerTurn": 1 },
+    "candle": { "hp": 2, "stepsPerTurn": 1 },
+    "miner": { "hp": 2, "stepsPerTurn": 2 }
+  },
+  "king": { "hp": 5, "summonEveryTurns": 2, "doubleDamageWhenStunned": true },
+  "score": { "heart": 100, "snowLeft": 10, "miceKilled": 20, "iceStun": 15 }
+}
