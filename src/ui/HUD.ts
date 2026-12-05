@@ -46,7 +46,7 @@ export class HUD extends Phaser.GameObjects.Container {
     scene.events.once(Phaser.Scenes.Events.DESTROY, this.handleSceneEnd);
   }
 
-  update(state: GameState): void {
+  update(state: GameState, runScore: number): void {
     if (this.destroyed) return;
     const filled = Number.isFinite(state.hearts) ? Math.max(0, Math.min(balance.hearts, Math.floor(state.hearts))) : 0;
     this.hearts.setText('♥'.repeat(filled) + '♡'.repeat(balance.hearts - filled));
@@ -59,7 +59,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.snowBar.lineStyle(1, colors.accent).strokeRect(340, 60, 120, 10);
     this.level.setText(state.levelId);
     this.turn.setText(String(state.turn));
-    this.score.setText(String(state.score));
+    this.score.setText(String(runScore));
     this.kingBar.updateKing(state.levelId === '5' ? state.units.find(unit => unit.kind === 'mouseKing') : undefined);
   }
 

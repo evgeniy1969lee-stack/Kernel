@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { audioManager } from '../audio/AudioManager';
+import { SFX_KEYS } from '../audio/keys';
 import { button as theme, spacing, typography } from './theme';
 
 export interface ButtonConfig {
@@ -106,7 +108,10 @@ export class Button extends Phaser.GameObjects.Container {
     if (!this.enabled || !this.visible || this.pressedPointer !== pointer.id) return;
     this.pressedPointer = null;
     this.draw();
-    if (!pointer.wasCanceled && (pointer.wasTouch || pointer.button === 0)) this.onClick();
+    if (!pointer.wasCanceled && (pointer.wasTouch || pointer.button === 0)) {
+      audioManager.playSfx(SFX_KEYS.uiClick);
+      this.onClick();
+    }
   }
 
   private handleGlobalUp(pointer: Phaser.Input.Pointer): void {

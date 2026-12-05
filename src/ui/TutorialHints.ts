@@ -3,7 +3,7 @@ import type { ActionKind, Pos, UnitKind } from '../game/types';
 import { subscribeLanguage, t } from '../i18n/i18n';
 import type { TranslationKey } from '../i18n/i18n';
 import { Button } from './Button';
-import { button, colors, layout, panel, spacing, typography } from './theme';
+import { button, colors, panel, spacing, typography } from './theme';
 
 export type TutorialStep = 'selectPush' | 'pushToIce' | 'selectSnowball' | 'hitMouse' | 'complete';
 
@@ -68,18 +68,19 @@ export class TutorialHints {
     this.active = config.levelId === '1';
     this.highlight = scene.add.graphics().setScrollFactor(0).setDepth(tutorialDepth);
     this.frame = scene.add.graphics().setScrollFactor(0).setDepth(tutorialDepth + 1);
-    const width = layout.contentWidth;
-    const x = (layout.width - width) / 2;
-    const y = 96;
-    this.frame.fillStyle(panel.fill, 0.95).fillRoundedRect(x, y, width, 70, panel.radius);
-    this.frame.lineStyle(panel.borderWidth, panel.border).strokeRoundedRect(x, y, width, 70, panel.radius);
-    this.label = scene.add.text(layout.centerX, y + 35, '', {
+    const width = 340;
+    const x = 20;
+    const y = 110;
+    const height = 170;
+    this.frame.fillStyle(panel.fill, 0.95).fillRoundedRect(x, y, width, height, panel.radius);
+    this.frame.lineStyle(panel.borderWidth, panel.border).strokeRoundedRect(x, y, width, height, panel.radius);
+    this.label = scene.add.text(x + width / 2, y + height / 2, '', {
       fontFamily: typography.bodyFontFamily,
       fontSize: `${typography.sizes.body}px`, color: typography.color,
       align: 'center', wordWrap: { width: width - 2 * spacing.lg },
     }).setOrigin(0.5).setScrollFactor(0).setDepth(tutorialDepth + 2);
     this.next = new Button(scene, {
-      x: layout.centerX, y: y + 70 + spacing.md + button.height / 2,
+      x: x + width / 2, y: y + height + spacing.md + button.height / 2,
       width: button.compactWidth, text: '', enabled: false,
       onClick: () => this.finish(),
     }).setScrollFactor(0).setDepth(tutorialDepth + 3);
@@ -89,6 +90,10 @@ export class TutorialHints {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
     scene.events.once(Phaser.Scenes.Events.DESTROY, this.destroy, this);
     this.refresh();
+  }
+
+  getStep(): TutorialStep | null {
+    return this.active && !this.completed && !this.destroyed ? this.steps[this.index] : null;
   }
 
   onActionSelected(action: ActionKind | null): void {

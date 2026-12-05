@@ -15,8 +15,7 @@ export const colors = {
 } as const;
 
 export const typography = {
-  // System fonts only; actual glyph coverage depends on the device.
-  fontFamily: 'Georgia, "Times New Roman", serif',
+  fontFamily: '"Kernel Noto Serif", Georgia, "Times New Roman", serif',
   bodyFontFamily: 'Arial, "DejaVu Sans", sans-serif',
   color: '#F4E8D0',
   mutedColor: '#D1C0A5',

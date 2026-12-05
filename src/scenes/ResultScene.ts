@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
+import { audioManager } from '../audio/AudioManager';
+import { MUSIC_KEYS } from '../audio/keys';
+import { startRun } from '../game/RunState';
 import { subscribeLanguage, t } from '../i18n/i18n';
-import { getRecords, type AddRecordResult } from '../storage/records';
+import type { AddRecordResult, RecordEntry } from '../storage/records';
 import { Button } from '../ui/Button';
 import { RecordsTable } from '../ui/RecordsTable';
 import { colors, layout, panel, typography } from '../ui/theme';
@@ -8,16 +11,22 @@ import { colors, layout, panel, typography } from '../ui/theme';
 export interface ResultSceneData {
   status: 'won' | 'lost';
   score: number;
-  record?: number;
+  record?: { score: number; name: string } | undefined;
   /** Snapshot returned by addRecord, supplied by the owner of the completed run. */
-  recordsResult?: AddRecordResult;
+  recordsResult?: AddRecordResult | undefined;
 }
 
-function isResultSceneData(data: unknown): data is ResultSceneData {
-  if (typeof data !== 'object' || data === null) return false;
+export function isResultSceneData(data: unknown): data is ResultSceneData {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return false;
   const result = data as Record<string, unknown>;
   if ((result.status !== 'won' && result.status !== 'lost')
     || typeof result.score !== 'number' || !Number.isSafeInteger(result.score) || result.score < 0) return false;
+  if (result.record !== undefined) {
+    if (typeof result.record !== 'object' || result.record === null || Array.isArray(result.record)) return false;
+    const entry = result.record as Record<string, unknown>;
+    if (typeof entry.score !== 'number' || !Number.isSafeInteger(entry.score) || entry.score < 0
+      || typeof entry.name !== 'string') return false;
+  }
   if (result.recordsResult === undefined) return true;
   const saved = result.recordsResult;
   if (typeof saved !== 'object' || saved === null) return false;
@@ -31,19 +40,30 @@ function isResultSceneData(data: unknown): data is ResultSceneData {
     });
 }
 
+export function resultView(data: ResultSceneData): {
+  records: readonly RecordEntry[];
+  best: number | undefined;
+  noticeKey: 'records.unavailable' | 'records.qualified' | 'records.notQualified' | undefined;
+} {
+  const snapshot = data.recordsResult;
+  const records = snapshot?.available ? snapshot.records : [];
+  return {
+    records,
+    best: records[0]?.score,
+    noticeKey: snapshot === undefined ? undefined : !snapshot.available ? 'records.unavailable'
+      : snapshot.qualified ? 'records.qualified' : 'records.notQualified',
+  };
+}
+
 export class ResultScene extends Phaser.Scene {
   constructor() { super({ key: 'ResultScene' }); }
 
   create(data: unknown): void {
     this.sys.settings.data = {};
     if (!isResultSceneData(data)) { this.scene.start('MenuScene'); return; }
-    const records = data.recordsResult ? data.recordsResult.records : getRecords();
-    const validLegacyRecord = typeof data.record === 'number' && Number.isSafeInteger(data.record) && data.record >= 0
-      ? data.record : undefined;
-    const best = records[0]?.score ?? (data.recordsResult === undefined ? validLegacyRecord : undefined);
-    const noticeKey = data.recordsResult === undefined ? undefined
-      : !data.recordsResult.available ? 'records.unavailable'
-        : data.recordsResult.qualified ? 'records.qualified' : 'records.notQualified';
+    audioManager.attachSoundManager(this.sound);
+    audioManager.playMusic(MUSIC_KEYS.result);
+    const { records, best, noticeKey } = resultView(data);
     this.cameras.main.setBackgroundColor(colors.background);
     const frame = this.add.graphics();
     frame.fillStyle(panel.fill).fillRoundedRect(32, 40, 1216, 640, panel.radius);
@@ -54,8 +74,13 @@ export class ResultScene extends Phaser.Scene {
     const score = makeText(320, 240, typography.sizes.heading, typography.color);
     const record = makeText(320, 305, typography.sizes.body, typography.mutedColor);
     const notice = makeText(320, 365, typography.sizes.body, typography.color);
-    new RecordsTable(this, 620, 190, records);
-    const replay = new Button(this, { x: 460, y: 585, text: '', onClick: () => this.scene.start('IntroScene') });
+    if (data.recordsResult?.available !== false) new RecordsTable(this, 620, 190, records);
+    let starting = false;
+    const replay = new Button(this, { x: 460, y: 585, text: '', onClick: () => {
+      if (starting) return;
+      starting = true;
+      this.scene.start('GameScene', { run: startRun() });
+    } });
     const menu = new Button(this, { x: 820, y: 585, text: '', onClick: () => this.scene.start('MenuScene') });
     const fit = (item: Phaser.GameObjects.Text, value: string, width: number): void => {
       item.setScale(1).setText(value);

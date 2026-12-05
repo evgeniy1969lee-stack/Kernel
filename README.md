@@ -83,6 +83,7 @@ npm run preview  # локальный предпросмотр собранно�
 | Файл | Автор | Лицензия | Ссылка |
 | :--- | :--- | :--- | :--- |
 | Исходный код и заглушки сцен (`src/`) | Команда проекта Kernel | MIT / Original | Репозиторий проекта |
+| `public/fonts/NotoSerif-Regular.ttf`, `public/fonts/OFL.txt` | The Noto Project Authors | SIL Open Font License 1.1 | https://github.com/notofonts/noto-fonts/tree/main/hinted/ttf/NotoSerif |
 | `public/audio/music/menu_march.wav` | П. И. Чайковский (1892, Public Domain); синтез-аранжировка команды Kernel | Public Domain / CC0 | https://imslp.org/wiki/The_Nutcracker_(suite),_Op.71a_(Tchaikovsky,_Pyotr) |
 | `public/audio/music/level_fairy.wav` | П. И. Чайковский (1892, Public Domain); синтез-аранжировка команды Kernel | Public Domain / CC0 | https://imslp.org/wiki/The_Nutcracker_(suite),_Op.71a_(Tchaikovsky,_Pyotr) |
 | `public/audio/music/level_waltz.wav` | П. И. Чайковский (1892, Public Domain); синтез-аранжировка команды Kernel | Public Domain / CC0 | https://imslp.org/wiki/The_Nutcracker_(suite),_Op.71a_(Tchaikovsky,_Pyotr) |
