@@ -4,6 +4,7 @@
 // Поиск лучом (beam search) детерминирован: порядок перебора и сортировка фиксированы.
 
 import { describe, it } from 'vitest';
+import { writeFileSync } from 'node:fs';
 import balance from '../src/data/balance.json';
 import { buildSnowdrift, pushToIce, placeSnowman, rollSnowball } from '../src/game/actions';
 import { LEVELS } from '../src/game/LevelLoader';
@@ -142,15 +143,10 @@ export function solveLevel(levelId: number): Step[] | null {
   return null;
 }
 
-// Node-модули подключаем без @types/node (зависимость не добавляем): имя модуля — строка,
-// тип объявляем здесь. Тест идёт в Node через Vitest.
-type FsLike = { writeFileSync: (file: unknown, data: string) => void };
-const NODE_FS = 'node:fs';
-const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
-const enabled = Boolean(env.REGEN_SOLUTIONS);
+const enabled = Boolean(process.env.REGEN_SOLUTIONS);
 
 describe.skipIf(!enabled)('регенерация выигрышных ходов (REGEN_SOLUTIONS)', () => {
-  it('находит решения для всех уровней и пишет tests/fixtures/solutions.json', async () => {
+  it('находит решения для всех уровней и пишет tests/fixtures/solutions.json', () => {
     const results: Record<string, Step[]> = {};
     const report: string[] = [];
     for (const lvl of LEVELS) {
@@ -159,12 +155,11 @@ describe.skipIf(!enabled)('регенерация выигрышных ходо�
       const ms = Date.now() - t0;
       if (!steps) throw new Error(`уровень ${lvl.id}: решение не найдено при BEAM=${BEAM}, MAX_TURNS=${MAX_TURNS}`);
       results[String(lvl.id)] = steps;
-      report.push(`уровень ${lvl.id}: ${steps.length} ход(ов), ${ms} мс`);
+      report.push(`уровень ${lvl.id}: ${steps.length} ход(ов в найденном решении, верхняя оценка, не строгий минимум), ${ms} мс`);
       console.log(report[report.length - 1]);
     }
     const out = new URL('./fixtures/solutions.json', import.meta.url);
-    const fs = (await import(/* @vite-ignore */ NODE_FS)) as FsLike;
-    fs.writeFileSync(out, JSON.stringify(results, null, 2) + '\n');
+    writeFileSync(out, JSON.stringify(results, null, 2) + '\n');
     console.log(`записано: ${out.pathname}`);
   }, 3_600_000);
 });
