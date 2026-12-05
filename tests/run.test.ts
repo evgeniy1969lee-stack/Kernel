@@ -6,9 +6,11 @@ import {
   countMiceKilled,
   evaluateLevel,
   finishLevel,
+  onRunFinished,
   openLevel,
   startRun,
   type LevelSession,
+  type RunState,
 } from '../src/game/RunState';
 import { calculateScore } from '../src/game/score';
 import type { GameEvent, GameState } from '../src/game/types';
@@ -40,6 +42,7 @@ describe('startRun', () => {
     expect(run.score).toBe(0);
     expect(run.status).toBe('running');
     expect(run.runId).toBe('r1');
+    expect(run.finished).toBe(false);
   });
 
   it('runId по умолчанию уникален', () => {
@@ -262,5 +265,74 @@ describe('очки при поражении (решение лида: прой�
     expect(run.score).toBe(
       ids.length * calculateScore({ hearts: 3, snowLeft: 6, miceKilled: 0, iceStuns: 0 }),
     );
+  });
+});
+
+describe('onRunFinished: запись рекорда', () => {
+  const full = () => stateWith({ hearts: 4, snow: 8 });
+  const okRecords = () => ({ qualified: true, records: [{ score: 1 }], available: true });
+
+  function wonRun(): RunState {
+    let run = startRun('rec-win');
+    for (const _ of ids) run = finishLevel(run, full(), 'won');
+    return run;
+  }
+
+  function lostRun(): RunState {
+    return finishLevel(finishLevel(startRun('rec-lose'), full(), 'won'), full(), 'lost');
+  }
+
+  it('победа: saveRecord вызван ровно один раз с score = run.score', () => {
+    const run = wonRun();
+    const save = vi.fn(okRecords);
+    const r = onRunFinished(run, save);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({ score: run.score, name: 'Щелкунчик' });
+    expect(r.status).toBe('won');
+    expect(r.score).toBe(run.score);
+    expect(r.record).toEqual({ score: run.score, name: 'Щелкунчик' });
+    expect(r.recordsResult).toEqual(okRecords());
+    expect(run.finished).toBe(true);
+  });
+
+  it('поражение: saveRecord вызван ровно один раз, score = сумма пройденных уровней', () => {
+    const run = lostRun();
+    const save = vi.fn(okRecords);
+    const r = onRunFinished(run, save);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(run.score).toBe(calculateScore({ hearts: 4, snowLeft: 8, miceKilled: 0, iceStuns: 0 }));
+    expect(save).toHaveBeenCalledWith({ score: run.score, name: 'Щелкунчик' });
+    expect(r.status).toBe('lost');
+    expect(r.score).toBe(run.score);
+  });
+
+  it('повторный вызов: saveRecord второй раз не вызывается, результат тот же объект', () => {
+    const run = wonRun();
+    const first = vi.fn(okRecords);
+    const r1 = onRunFinished(run, first);
+    const second = vi.fn(okRecords);
+    const r2 = onRunFinished(run, second);
+    expect(second).not.toHaveBeenCalled();
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(r2).toBe(r1);
+  });
+
+  it('незавершённый забег: saveRecord не вызывается, status null', () => {
+    const run = finishLevel(startRun('rec-running'), full(), 'won');
+    expect(run.status).toBe('running');
+    const save = vi.fn(okRecords);
+    const r = onRunFinished(run, save);
+    expect(save).not.toHaveBeenCalled();
+    expect(r).toEqual({ status: null, score: run.score, record: undefined, recordsResult: undefined });
+  });
+
+  it('поражение на уровне 1: score = 0, запись 0 очков сохраняется один раз', () => {
+    const run = finishLevel(startRun('rec-lose1'), full(), 'lost');
+    const save = vi.fn(okRecords);
+    const r = onRunFinished(run, save);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({ score: 0, name: 'Щелкунчик' });
+    expect(r.score).toBe(0);
+    expect(r.status).toBe('lost');
   });
 });

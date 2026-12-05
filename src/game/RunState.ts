@@ -5,6 +5,7 @@ import { isMouseUnit } from './mice/moveMice';
 import { calculateScore } from './score';
 import { NO_CARRY, spawnDueWaves, type WaveCarry } from './waves';
 import type { GameEvent, GameState } from './types';
+import type { AddRecordResult } from '../storage/records';
 
 export type RunStatus = 'running' | 'won' | 'lost';
 export type LevelResult = 'playing' | 'won' | 'lost';
@@ -13,6 +14,15 @@ export type LevelResult = 'playing' | 'won' | 'lost';
 export interface LevelCounters {
   miceKilled: number;
   iceStuns: number;
+}
+
+/** Итог завершённого забега: что записали в рекорды и что вернулось из хранилища. */
+export interface RunFinishResult {
+  /** 'won' | 'lost' для завершённого забега, null для незавершённого. */
+  status: 'won' | 'lost' | null;
+  score: number;
+  record: { score: number; name: string } | undefined;
+  recordsResult: AddRecordResult | undefined;
 }
 
 export interface RunState {
@@ -24,7 +34,14 @@ export interface RunState {
   score: number;
   status: RunStatus;
   counters: LevelCounters;
+  /** Выставляется в onRunFinished. Рекорд пишется ровно один раз. */
+  finished: boolean;
+  /** Результат, сохранённый при первом вызове onRunFinished. */
+  finishResult?: RunFinishResult;
 }
+
+/** Пустой хук конца забега по умолчанию. */
+const noopFinished = (_run: RunState): void => {};
 
 /** Сессия одного уровня: всё, что нужно для хода. Не содержит Phaser-объектов. */
 export interface LevelSession {
@@ -59,6 +76,7 @@ export function startRun(runId: string = makeRunId()): RunState {
     score: 0,
     status: 'running',
     counters: { miceKilled: 0, iceStuns: 0 },
+    finished: false,
   };
 }
 
@@ -108,10 +126,27 @@ export function recordEvents(run: RunState, turnBase: GameState, events: readonl
 }
 
 /**
- * Хук конца забега. Реализует B5 (сохранение рекорда). Вызывается ровно один раз.
+ * Конец забега: записывает рекорд один раз. saveRecord передаётся извне
+ * (localStorage живёт в src/storage). Для незавершённого забега ничего не
+ * вызывает. Повторный вызов возвращает результат первого и не пишет второй раз.
+ * Мутирует run: выставляет finished и finishResult.
  */
-export function onRunFinished(_run: RunState): void {
-  // Реализует B5: сохранение рекорда.
+export function onRunFinished(
+  run: RunState,
+  saveRecord: (entry: { score: number; name: string }) => AddRecordResult,
+): RunFinishResult {
+  if (run.status !== 'won' && run.status !== 'lost') {
+    return { status: null, score: run.score, record: undefined, recordsResult: undefined };
+  }
+  if (run.finished) {
+    return run.finishResult ?? { status: run.status, score: run.score, record: undefined, recordsResult: undefined };
+  }
+  run.finished = true;
+  const entry = { score: run.score, name: 'Щелкунчик' };
+  const recordsResult = saveRecord(entry);
+  const result: RunFinishResult = { status: run.status, score: run.score, record: entry, recordsResult };
+  run.finishResult = result;
+  return result;
 }
 
 /**
@@ -123,7 +158,7 @@ export function finishLevel(
   run: RunState,
   levelState: GameState,
   levelResult: 'won' | 'lost',
-  onFinished: (run: RunState) => void = onRunFinished,
+  onFinished: (run: RunState) => void = noopFinished,
 ): RunState {
   if (run.status !== 'running') return run;
 
@@ -169,7 +204,7 @@ export function applyTurn(
   session: LevelSession,
   endResult: { state: GameState; events: GameEvent[] },
   actionEvents: readonly GameEvent[] = [],
-  onFinished: (run: RunState) => void = onRunFinished,
+  onFinished: (run: RunState) => void = noopFinished,
 ): AppliedTurn {
   if (session.run.status !== 'running') return { session, outcome: 'finished' };
 
