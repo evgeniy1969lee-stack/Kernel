@@ -13,6 +13,7 @@ import type { ActionKind, GameEvent, GameState, Pos, Unit, UnitKind } from '../g
 import { ActionBar } from '../ui/ActionBar';
 import { HUD } from '../ui/HUD';
 import { TutorialHints, type TutorialActionResult } from '../ui/TutorialHints';
+import { LevelHint } from '../ui/LevelHint';
 import { PauseOverlay } from '../ui/PauseOverlay';
 import { Button } from '../ui/Button';
 import { subscribeLanguage, t, type TranslationKey } from '../i18n/i18n';
@@ -74,6 +75,7 @@ export class GameScene extends Phaser.Scene {
   private allowedActions: ReadonlySet<ActionKind> | null = null;
   private endTurnRestricted = false;
   private tutorial: TutorialHints | null = null;
+  private levelHint: LevelHint | null = null;
   private tutorialOperation = 0;
   private pauseOverlay: PauseOverlay | null = null;
   private pauseButton: Button | null = null;
@@ -133,6 +135,9 @@ export class GameScene extends Phaser.Scene {
     this.actionBar = new ActionBar(this, action => this.selectAction(action), () => this.finishTurn());
     if (this.state.levelId === '1') {
       this.tutorial = new TutorialHints(this, { levelId: this.state.levelId, onComplete: () => this.refreshUI() });
+    }
+    if (this.state.levelId !== '1') {
+      this.levelHint = new LevelHint(this, this.state.levelId);
     }
     this.pauseOverlay = new PauseOverlay(this, {
       onResume: () => this.resumeGame(),
@@ -474,6 +479,8 @@ export class GameScene extends Phaser.Scene {
     this.actionEvents = [];
     this.tutorial?.destroy();
     this.tutorial = null;
+    this.levelHint?.destroy();
+    this.levelHint = null;
     this.hud = undefined!;
     this.actionBar = undefined!;
   }

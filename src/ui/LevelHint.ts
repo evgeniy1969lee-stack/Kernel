@@ -1,0 +1,84 @@
+import Phaser from 'phaser';
+import { subscribeLanguage, t, type TranslationKey } from '../i18n/i18n';
+import { Button } from './Button';
+import { button, panel, spacing, typography } from './theme';
+
+// Подсказка цели и механики уровня. Первый уровень ведёт обучение (TutorialHints).
+const hintKeys: Record<string, TranslationKey> = {
+  '2': 'hint.level.2',
+  '3': 'hint.level.3',
+  '4': 'hint.level.4',
+  '5': 'hint.level.5',
+};
+
+// Над обучением и HUD, под модальными слоями паузы.
+const depth = 900;
+const x = 20;
+const y = 110;
+const width = 340;
+const height = 150;
+
+export class LevelHint {
+  private readonly frame: Phaser.GameObjects.Graphics;
+  private readonly label: Phaser.GameObjects.Text;
+  private readonly toggle: Button;
+  private readonly unsubscribe: () => void;
+  private readonly key: TranslationKey | undefined;
+  private expanded = true;
+  private destroyed = false;
+
+  constructor(private readonly scene: Phaser.Scene, levelId: string) {
+    this.key = hintKeys[levelId];
+    this.frame = scene.add.graphics().setScrollFactor(0).setDepth(depth);
+    this.label = scene.add.text(x + spacing.lg, y + spacing.lg, '', {
+      fontFamily: typography.bodyFontFamily,
+      fontSize: `${typography.sizes.body}px`,
+      color: typography.color,
+      wordWrap: { width: width - 2 * spacing.lg },
+    }).setScrollFactor(0).setDepth(depth + 1);
+    this.toggle = new Button(scene, {
+      x: x + width / 2,
+      y: y + height + spacing.md + button.height / 2,
+      width: button.compactWidth,
+      text: '',
+      onClick: () => {
+        this.expanded = !this.expanded;
+        this.refresh();
+      },
+    }).setScrollFactor(0).setDepth(depth + 2);
+    this.toggle.on('pointerdown', this.stopPointer);
+    this.toggle.on('pointerup', this.stopPointer);
+    this.unsubscribe = subscribeLanguage(() => this.refresh());
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
+    scene.events.once(Phaser.Scenes.Events.DESTROY, this.destroy, this);
+    this.refresh();
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.unsubscribe();
+    this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
+    this.scene.events.off(Phaser.Scenes.Events.DESTROY, this.destroy, this);
+    this.toggle.off('pointerdown', this.stopPointer);
+    this.toggle.off('pointerup', this.stopPointer);
+    for (const item of [this.frame, this.label, this.toggle]) {
+      if (item.scene) item.destroy();
+    }
+  }
+
+  private refresh(): void {
+    if (this.destroyed) return;
+    this.frame.clear();
+    if (this.expanded && this.key) {
+      this.frame.fillStyle(panel.fill, 0.95).fillRoundedRect(x, y, width, height, panel.radius);
+      this.frame.lineStyle(panel.borderWidth, panel.border).strokeRoundedRect(x, y, width, height, panel.radius);
+    }
+    this.label.setVisible(this.expanded && !!this.key).setText(this.key ? t(this.key) : '');
+    this.toggle.setVisible(!!this.key).setText(t(this.expanded ? 'hint.hide' : 'hint.show'));
+  }
+
+  private stopPointer(_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData): void {
+    event.stopPropagation();
+  }
+}

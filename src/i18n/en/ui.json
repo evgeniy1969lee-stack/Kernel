@@ -19,7 +19,7 @@
   "rulesTitle": "How to Play",
   "ruleGoal": "Protect the tree from the mice.",
   "ruleTurn": "Per turn: one paid action and one free push, in either order. You may skip the turn.",
-  "ruleSnow": "Use snow to make snowballs, snowdrifts and snowmen.",
+  "ruleSnow": "Use snow for snowballs, snowdrifts and snowmen. A snowball rolls in a straight line and hits the first mouse.",
   "ruleIce": "Push mice onto ice to stun them.",
   "ruleHeat": "Snowdrifts melt near the fireplace.",
   "pause": "Paused",
@@ -49,7 +49,7 @@
   "actions.snowmanCount": "Snowmen",
   "tutorial.selectAction": "Choose “Push onto Ice” below.",
   "tutorial.pushToIce": "Click the mouse to push it onto ice and stun it.",
-  "tutorial.selectSnowball": "Now choose “Roll Snowball” below.",
+  "tutorial.selectSnowball": "Now choose “Roll Snowball” below. The snowball (1 snow) rolls in a straight line and hits the first mouse.",
   "tutorial.hitMouse": "Click the mouse to aim the snowball and hit it.",
   "tutorial.complete": "Tutorial complete! Press “Next” to continue.",
   "tutorial.next": "Next",
@@ -60,5 +60,12 @@
   "records.defaultName": "Nutcracker",
   "records.qualified": "You made the top 5!",
   "records.notQualified": "You did not make the top 5.",
-  "records.unavailable": "Records are unavailable."
+  "records.unavailable": "Records are unavailable.",
+  "snowball.define": "A snowball rolls in a straight line from the Nutcracker and hits the first mouse in its path. It costs 1 snow.",
+  "hint.level.2": "Mice come out of the holes on the right and head for the tree on the left. A snowball stops at the first mouse in its path. Pushing onto ice stuns.",
+  "hint.level.3": "Snowdrifts melt near the warm tiles by the fireplace. Candle mice take two hits: a snowball, then another.",
+  "hint.level.4": "Miner mice move 2 cells per turn and also take two hits. Don’t build snowdrifts near the warm tiles.",
+  "hint.level.5": "The Mouse King takes 5 hits. If you stun him on ice, a snowball deals double damage.",
+  "hint.show": "Hint",
+  "hint.hide": "Hide"
 }
