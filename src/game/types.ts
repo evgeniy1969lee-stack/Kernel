@@ -59,7 +59,10 @@ export interface GameState {
   units: Unit[];
   /** Сетка неизменяемая: при изменении создаётся новый Grid (см. Grid.ts). */
   grid: Grid;
+  /** Платное действие (ком, сугроб, снеговик) уже сделано в этом ходу. */
   actionsUsedThisTurn: boolean;
+  /** Бесплатный толчок уже сделан в этом ходу (не тратит платное действие). */
+  pushUsedThisTurn: boolean;
   score: number;
   status: LevelStatus;
 }
