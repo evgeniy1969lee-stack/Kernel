@@ -17,6 +17,7 @@ function makeState(grid: Grid, units: Unit[], turn = 1): GameState {
     units,
     grid,
     actionsUsedThisTurn: false,
+    pushUsedThisTurn: false,
     score: 0,
     status: 'playing',
   };

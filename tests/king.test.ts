@@ -26,6 +26,7 @@ function makeKingState(turn: number, kingStunned = 0): GameState {
     units: [king],
     grid,
     actionsUsedThisTurn: false,
+    pushUsedThisTurn: false,
     score: 0,
     status: 'playing',
   };

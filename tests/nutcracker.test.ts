@@ -19,6 +19,7 @@ function makeState(units: Unit[], width = 6, height = 6): GameState {
     units,
     grid: Grid.create(width, height, () => plain),
     actionsUsedThisTurn: false,
+    pushUsedThisTurn: false,
     score: 0,
     status: 'playing',
   };
