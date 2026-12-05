@@ -14,6 +14,8 @@ import { ActionBar } from '../ui/ActionBar';
 import { HUD } from '../ui/HUD';
 import { TutorialHints, type TutorialActionResult } from '../ui/TutorialHints';
 import { LevelHint } from '../ui/LevelHint';
+import { createMinerMouseTexture } from '../ui/easter/minerMouse';
+import { createShanyrakTexture } from '../ui/easter/shanyrakTile';
 import { PauseOverlay } from '../ui/PauseOverlay';
 import { Button } from '../ui/Button';
 import { subscribeLanguage, t, type TranslationKey } from '../i18n/i18n';
@@ -76,6 +78,7 @@ export class GameScene extends Phaser.Scene {
   private endTurnRestricted = false;
   private tutorial: TutorialHints | null = null;
   private levelHint: LevelHint | null = null;
+  private shanyrakDecor: Phaser.GameObjects.Image | null = null;
   private tutorialOperation = 0;
   private pauseOverlay: PauseOverlay | null = null;
   private pauseButton: Button | null = null;
@@ -476,6 +479,8 @@ export class GameScene extends Phaser.Scene {
     this.nutcrackerView?.destroy();
     this.nutcrackerView = null;
     this.tileViews = [];
+    this.shanyrakDecor?.destroy();
+    this.shanyrakDecor = null;
     this.actionEvents = [];
     this.tutorial?.destroy();
     this.tutorial = null;
@@ -496,8 +501,28 @@ export class GameScene extends Phaser.Scene {
       FIELD_AREA.y,
     );
     this.renderTiles();
+    this.renderDecor();
     this.renderUnits();
     this.applyMarks();
+  }
+
+  /**
+   * Декоративный шанырак у камина: только отрисовка, на логику хода не влияет.
+   * Клетка (0,0) — снег на уровнях 3 и 5, без препятствий.
+   */
+  private renderDecor(): void {
+    const showDecor = this.state.levelId === '3' || this.state.levelId === '5';
+    if (!showDecor) {
+      this.shanyrakDecor?.destroy();
+      this.shanyrakDecor = null;
+      return;
+    }
+    const c = tileCenter({ x: 0, y: 0 }, this.layout);
+    const size = this.layout.tileSize;
+    if (!this.shanyrakDecor || !this.shanyrakDecor.scene) {
+      this.shanyrakDecor = this.add.image(c.x, c.y, createShanyrakTexture(this)).setDepth(1);
+    }
+    this.shanyrakDecor.setPosition(c.x, c.y).setDisplaySize(size, size);
   }
 
   private renderTiles(): void {
@@ -549,7 +574,9 @@ export class GameScene extends Phaser.Scene {
   private makeUnitObject(unit: Unit): Phaser.GameObjects.Container {
     const c = tileCenter(unit.pos, this.layout);
     const r = this.layout.tileSize * 0.32;
-    const circle = this.add.circle(0, 0, r, UNIT_COLORS[unit.kind]).setStrokeStyle(2, 0x0b1626);
+    const body: Phaser.GameObjects.GameObject = unit.kind === 'minerMouse'
+      ? this.add.image(0, 0, createMinerMouseTexture(this)).setDisplaySize(r * 2, r * 2)
+      : this.add.circle(0, 0, r, UNIT_COLORS[unit.kind]).setStrokeStyle(2, 0x0b1626);
     const extra = unit.kind === 'snowball' && unit.size ? ` ${unit.size}` : ` ${unit.hp}`;
     const label = this.add
       .text(0, 0, t(UNIT_LABELS[unit.kind]) + extra, {
@@ -558,7 +585,7 @@ export class GameScene extends Phaser.Scene {
         fontFamily: 'sans-serif',
       })
       .setOrigin(0.5);
-    const parts: Phaser.GameObjects.GameObject[] = [circle, label];
+    const parts: Phaser.GameObjects.GameObject[] = [body, label];
     if (unit.stunned > 0) {
       parts.push(
         this.add
