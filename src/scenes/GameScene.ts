@@ -13,9 +13,9 @@ import { hasPendingWaves } from '../game/waves';
 import { subscribeLanguage, t } from '../i18n/i18n';
 import { addRecord } from '../storage/records';
 import { ActionBar } from '../ui/ActionBar';
-import { Button } from '../ui/Button';
 import { CameraController } from '../ui/CameraController';
 import { HUD } from '../ui/HUD';
+import { PauseShieldButton } from '../ui/PauseShieldButton';
 import {
   ISO_FIELD_AREA,
   isoDepth,
@@ -88,7 +88,7 @@ export class GameScene extends Phaser.Scene {
   private shanyrakDecor: Phaser.GameObjects.Image | null = null;
   private tutorialOperation = 0;
   private pauseOverlay: PauseOverlay | null = null;
-  private pauseButton: Button | null = null;
+  private pauseButton: PauseShieldButton | null = null;
   private unsubscribePauseLanguage: (() => void) | null = null;
   private unsubscribeUnitLanguage: (() => void) | null = null;
   private paused = false;
@@ -186,15 +186,13 @@ export class GameScene extends Phaser.Scene {
       onMenu: () =>
         transitionWithSnow(this, () => this.scene.start('MenuScene'), this.uiCamera),
     });
-    this.pauseButton = new Button(this, {
-      x: 1196,
-      y: 84,
-      width: 128,
-      height: 44,
-      text: t('pauseButton'),
-      onClick: () => this.openPause(),
-    }).setDepth(520);
-    this.pauseButton.setScrollFactor(0);
+    this.pauseButton = new PauseShieldButton(
+      this,
+      1206,
+      50,
+      t('pauseButton'),
+      () => this.openPause(),
+    );
     this.unsubscribePauseLanguage = subscribeLanguage(() =>
       this.pauseButton?.setText(t('pauseButton')),
     );

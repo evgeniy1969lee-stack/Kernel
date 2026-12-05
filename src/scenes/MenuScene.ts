@@ -4,6 +4,13 @@ import { MUSIC_KEYS } from '../audio/keys';
 import { startRun } from '../game/RunState';
 import { getLanguage, setLanguage, subscribeLanguage, t, type Language, type TranslationKey } from '../i18n/i18n';
 import { Button } from '../ui/Button';
+import {
+  drawBowAndBells,
+  drawIcicles,
+  drawLaurel,
+  drawMiniCrown,
+  drawSnowCap,
+} from '../ui/ornateChrome';
 import { SnowEffects } from '../ui/SnowEffects';
 import { TEXTURE_KEYS } from '../ui/sprites/animationKeys';
 import { button, colors, layout, modal, panel, spacing, typography } from '../ui/theme';
@@ -40,10 +47,25 @@ export class MenuScene extends Phaser.Scene {
     // Падающий мягкий снег на титульном экране
     const snowFx = new SnowEffects(this, true);
 
-    // Праздничная подложка заголовка
+    // Королевская резная плашка заголовка с короной, снежными шапками, сосульками и лаврами
     const titleBanner = this.add.graphics();
-    titleBanner.fillStyle(0x16243a, 0.8).fillRoundedRect(centerX - 440, 48, 880, 96, 22);
-    titleBanner.lineStyle(3, 0xd9a84e, 0.95).strokeRoundedRect(centerX - 440, 48, 880, 96, 22);
+    titleBanner.fillStyle(0x0d0705, 0.52).fillRoundedRect(centerX - 446, 54, 892, 98, 22);
+    titleBanner.fillStyle(0x3a1419, 0.92).fillRoundedRect(centerX - 442, 48, 884, 96, 20);
+    titleBanner.fillStyle(0x521c24, 0.72).fillRoundedRect(centerX - 436, 52, 872, 36, 14);
+    titleBanner.lineStyle(3, 0xdfa94b, 1).strokeRoundedRect(centerX - 442, 48, 884, 96, 20);
+    titleBanner.lineStyle(1.4, 0xfff0be, 0.55).strokeRoundedRect(centerX - 435, 55, 870, 82, 15);
+    drawSnowCap(titleBanner, centerX - 418, 45, 220, 8);
+    drawSnowCap(titleBanner, centerX + 198, 45, 220, 8);
+    drawIcicles(titleBanner, [
+      { x: centerX - 380, y: 144, len: 16, width: 6 },
+      { x: centerX - 365, y: 144, len: 11, width: 5 },
+      { x: centerX + 360, y: 144, len: 15, width: 6 },
+      { x: centerX + 376, y: 144, len: 10, width: 5 },
+    ]);
+    drawLaurel(titleBanner, centerX - 416, 96, -1);
+    drawLaurel(titleBanner, centerX + 416, 96, 1);
+    drawMiniCrown(titleBanner, centerX, 46, 1.1);
+    drawBowAndBells(titleBanner, centerX, 145);
 
     const title = this.add
       .text(centerX, 96, '', {
@@ -110,10 +132,10 @@ export class MenuScene extends Phaser.Scene {
     const languageButtons = languages.map(
       (language, index) =>
         new Button(this, {
-          x: centerX + (index - 1) * 130,
+          x: centerX + (index - 1) * 124,
           y: 538,
-          width: 110,
-          height: 56,
+          width: 106,
+          height: 52,
           text: language.toUpperCase(),
           onClick: () => setLanguage(language),
         }),
@@ -185,6 +207,9 @@ export class MenuScene extends Phaser.Scene {
       close.setText(t('close'));
       const active = languageButtons[languages.indexOf(getLanguage())];
       languageHighlight.clear();
+      languageHighlight.fillStyle(0x15253a, 0.9).fillRoundedRect(centerX - 190, 504, 380, 68, 16);
+      languageHighlight.lineStyle(2.5, 0xdfa94b, 1).strokeRoundedRect(centerX - 190, 504, 380, 68, 16);
+      drawSnowCap(languageHighlight, centerX - 170, 502, 340, 7);
       languageHighlight.lineStyle(button.borderWidth * 2, colors.ice, 1);
       languageHighlight.strokeRoundedRect(
         active.x - active.width / 2 - spacing.xs,
