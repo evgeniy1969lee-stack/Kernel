@@ -35,6 +35,20 @@ npm run preview  # локальный предпросмотр собранно�
 
 ---
 
+## Звук
+
+Управление звуком реализовано в `src/audio/AudioManager.ts` и `src/audio/keys.ts`:
+- **Громкость:** музыка — `30%`, звуковые эффекты — `100%`.
+- **Mute:** `AudioManager.setMuted(bool)` выключает звук и сохраняет выбор в `localStorage` (`nutcracker_audio_muted`).
+- **Музыка сцен:**
+  - Меню — «Марш» (аранжировка по мотивам П. И. Чайковского);
+  - Уровни 1–4 — чередование «Танец феи Драже» и «Вальс цветов»;
+  - Уровень 5 (Мышиный Король) — отдельная боевая минорная аранжировка;
+  - Экран результата — праздничная рождественская фанфара.
+- **Звуковые эффекты (10 шт.):** катание кома, попадание снежка, скольжение по льду, таяние сугроба, урон ёлке, призыв мыши, победа, поражение, клик по кнопке, оглушение.
+
+---
+
 ## Структура проекта
 
 ```text
@@ -44,8 +58,8 @@ npm run preview  # локальный предпросмотр собранно�
 ├── index.html                    # Точка входа HTML5 (1280×720 FIT)
 ├── public/
 │   └── audio/
-│       ├── music/                # Фоновая музыка (CC0 / Public Domain)
-│       └── sfx/                  # Звуковые эффекты (CC0 / CC BY)
+│       ├── music/                # Фоновая музыка (Public Domain / CC0)
+│       └── sfx/                  # Звуковые эффекты (CC0)
 ├── src/
 │   ├── main.ts                   # Конфигурация Phaser.Game
 │   ├── scenes/                   # Boot, Menu, Intro, Game, Result
@@ -64,8 +78,23 @@ npm run preview  # локальный предпросмотр собранно�
 
 ## Источники ассетов и лицензии
 
-Все внешние ассеты используются строго по свободным лицензиям (**CC0 / CC BY / Public Domain / OFL**).
+Все ассеты используются строго по свободным лицензиям (**CC0 / CC BY / Public Domain / OFL**).
 
 | Файл | Автор | Лицензия | Ссылка |
 | :--- | :--- | :--- | :--- |
-| Исходный код и базовые заглушки сцен (`src/`) | Команда проекта Kernel | MIT / Original | Репозиторий проекта |
+| Исходный код и заглушки сцен (`src/`) | Команда проекта Kernel | MIT / Original | Репозиторий проекта |
+| `public/audio/music/menu_march.wav` | П. И. Чайковский (1892, Public Domain); синтез-аранжировка команды Kernel | Public Domain / CC0 | https://imslp.org/wiki/The_Nutcracker_(suite),_Op.71a_(Tchaikovsky,_Pyotr) |
+| `public/audio/music/level_fairy.wav` | П. И. Чайковский (1892, Public Domain); синтез-аранжировка команды Kernel | Public Domain / CC0 | https://imslp.org/wiki/The_Nutcracker_(suite),_Op.71a_(Tchaikovsky,_Pyotr) |
+| `public/audio/music/level_waltz.wav` | П. И. Чайковский (1892, Public Domain); синтез-аранжировка команды Kernel | Public Domain / CC0 | https://imslp.org/wiki/The_Nutcracker_(suite),_Op.71a_(Tchaikovsky,_Pyotr) |
+| `public/audio/music/boss_king.wav` | Команда проекта Kernel (по мотивам «Щелкунчика», Public Domain) | CC0 | Оригинальный синтез в рамках хакатона |
+| `public/audio/music/result_theme.wav` | Команда проекта Kernel | CC0 | Оригинальный синтез в рамках хакатона |
+| `public/audio/sfx/snowball_roll.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/audio/sfx/snowball_hit.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/audio/sfx/ice_slide.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/audio/sfx/snowdrift_melt.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/audio/sfx/tree_damage.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/audio/sfx/mouse_summon.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/audio/sfx/victory.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/audio/sfx/defeat.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/audio/sfx/ui_click.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/audio/sfx/stun.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
