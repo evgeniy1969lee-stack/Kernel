@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { audioManager } from '../audio/AudioManager';
+import { MUSIC_KEYS } from '../audio/keys';
+import { startRun } from '../game/RunState';
 import { getLanguage, setLanguage, subscribeLanguage, t, type Language, type TranslationKey } from '../i18n/i18n';
 import { Button } from '../ui/Button';
 import { button, colors, layout, modal, panel, spacing, typography } from '../ui/theme';
@@ -9,6 +12,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    audioManager.attachSoundManager(this.sound);
+    audioManager.playMusic(MUSIC_KEYS.menu);
     const { centerX, centerY, width, height } = layout;
     this.cameras.main.setBackgroundColor(colors.background);
 
@@ -19,17 +24,20 @@ export class MenuScene extends Phaser.Scene {
       align: 'center',
     }).setOrigin(0.5);
 
+    let starting = false;
     const play = new Button(this, {
-      x: centerX, y: 235, text: '', onClick: () => this.scene.start('IntroScene'),
+      x: centerX, y: 235, text: '', onClick: () => {
+        if (starting) return;
+        starting = true;
+        this.scene.start('GameScene', { run: startRun() });
+      },
     });
     const rules = new Button(this, {
       x: centerX, y: 315, text: '', onClick: () => setModalVisible(true),
     });
-    let muted = this.sound.mute;
     const sound = new Button(this, {
       x: centerX, y: 395, text: '', onClick: () => {
-        muted = !muted;
-        this.sound.mute = muted;
+        audioManager.toggleMute();
         refreshTexts();
       },
     });
@@ -65,7 +73,7 @@ export class MenuScene extends Phaser.Scene {
     const ruleKeys: TranslationKey[] = ['ruleGoal', 'ruleTurn', 'ruleSnow', 'ruleIce', 'ruleHeat'];
     const ruleTexts = ruleKeys.map((key, index) => this.add.text(centerX - modal.width / 2 + modal.padding, 175 + index * 72, t(key), {
       fontFamily: typography.bodyFontFamily,
-      fontSize: `${typography.sizes.body}px`,
+      fontSize: '20px',
       color: typography.color,
       wordWrap: { width: modal.width - modal.padding * 2 },
     }));
@@ -85,7 +93,7 @@ export class MenuScene extends Phaser.Scene {
       title.setScale(Math.min(1, layout.contentWidth / title.width));
       play.setText(t('play'));
       rules.setText(t('howToPlay'));
-      sound.setText(t(muted ? 'soundOff' : 'soundOn'));
+      sound.setText(t(audioManager.isMuted() ? 'soundOff' : 'soundOn'));
       languageLabel.setText(t('language'));
       rulesTitle.setText(t('rulesTitle'));
       ruleTexts.forEach((text, index) => text.setText(t(ruleKeys[index])));
@@ -99,10 +107,12 @@ export class MenuScene extends Phaser.Scene {
     setModalVisible(false);
     refreshTexts();
     const unsubscribe = subscribeLanguage(refreshTexts);
+    this.sound.on(Phaser.Sound.Events.GLOBAL_MUTE, refreshTexts);
     const cleanup = (): void => {
       this.events.off(Phaser.Scenes.Events.SHUTDOWN, cleanup);
       this.events.off(Phaser.Scenes.Events.DESTROY, cleanup);
       unsubscribe();
+      this.sound.off(Phaser.Sound.Events.GLOBAL_MUTE, refreshTexts);
       for (const item of [...menuButtons, close]) item.destroy();
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);

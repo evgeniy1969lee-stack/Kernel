@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { audioManager } from '../audio/AudioManager';
 import { subscribeLanguage, t } from '../i18n/i18n';
 import { Button } from './Button';
 import { layout, modal, panel, typography } from './theme';
@@ -22,7 +23,7 @@ export class PauseOverlay {
 
   constructor(private readonly scene: Phaser.Scene, config: PauseOverlayConfig) {
     const { centerX, centerY, width, height } = layout;
-    this.muted = scene.sound.mute;
+    this.muted = audioManager.isMuted();
     this.backdrop = scene.add.rectangle(centerX, centerY, width, height, modal.backdrop, modal.backdropAlpha)
       .setDepth(Number.MAX_SAFE_INTEGER - 1)
       .setInteractive();
@@ -45,8 +46,7 @@ export class PauseOverlay {
     }).setDepth(Number.MAX_SAFE_INTEGER);
     this.sound = new Button(scene, {
       x: centerX, y: 365, text: '', onClick: () => {
-        this.muted = !this.muted;
-        scene.sound.mute = this.muted;
+        this.muted = audioManager.toggleMute();
         this.refreshTexts();
       },
     }).setDepth(Number.MAX_SAFE_INTEGER);
@@ -77,7 +77,7 @@ export class PauseOverlay {
   open(): void {
     if (this.destroyed || this.opened) return;
     this.opened = true;
-    this.muted = this.scene.sound.mute;
+    this.muted = audioManager.isMuted();
     this.refreshTexts();
     this.setVisible(true);
   }

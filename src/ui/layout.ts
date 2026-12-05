@@ -8,8 +8,13 @@ export const SCREEN_WIDTH = 1280;
 export const SCREEN_HEIGHT = 720;
 
 // Место под HUD и ActionBar: здесь их не рисуем, только оставляем отступы.
-export const HUD_TOP = 90;
-export const BAR_BOTTOM = 110;
+export const HUD_TOP = 145;
+export const BAR_BOTTOM = 135;
+export const ACTION_BUTTON_WIDTH = 228;
+export const ACTION_BUTTON_HEIGHT = 82;
+export const ACTION_BUTTON_Y = 630;
+export const ACTION_BUTTON_FIRST_X = 150;
+export const ACTION_BUTTON_STEP = 245;
 
 /** Область экрана, в которую вписывается поле. */
 export const FIELD_AREA = {

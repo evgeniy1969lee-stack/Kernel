@@ -4,6 +4,7 @@ import type { ActionKind, GameState } from '../game/types';
 import { subscribeLanguage, t } from '../i18n/i18n';
 import { Button } from './Button';
 import { button as buttonTheme, colors, typography } from './theme';
+import { ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT, ACTION_BUTTON_Y, ACTION_BUTTON_FIRST_X, ACTION_BUTTON_STEP } from './layout';
 
 /** Availability and usage counts supplied by the game logic for the current state. */
 export interface ActionAvailability {
@@ -29,6 +30,8 @@ export class ActionBar extends Phaser.GameObjects.Container {
   private pushUsed = false;
   private snowmenPlaced = 0;
   private inputBlocked = false;
+  private endTurnBlocked = false;
+  private readonly endTurn: Button;
   private destroyed = false;
   private readonly handleSceneEnd = (): void => { this.destroy(); };
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
@@ -39,7 +42,7 @@ export class ActionBar extends Phaser.GameObjects.Container {
     if (index >= 0) this.select(actions[index]);
   };
 
-  constructor(scene: Phaser.Scene, private readonly onSelect: (action: ActionKind | null) => void) {
+  constructor(scene: Phaser.Scene, private readonly onSelect: (action: ActionKind | null) => void, onEndTurn: () => void) {
     super(scene, 0, 0);
     const textStyle = {
       fontFamily: typography.bodyFontFamily,
@@ -47,18 +50,20 @@ export class ActionBar extends Phaser.GameObjects.Container {
       color: typography.color,
     };
     actions.forEach((action, index) => {
-      const x = 226 + index * 276;
+      const x = ACTION_BUTTON_FIRST_X + index * ACTION_BUTTON_STEP;
       const button = new Button(scene, {
-        x, y: 632, width: 260, height: buttonTheme.height,
+        x, y: ACTION_BUTTON_Y, width: ACTION_BUTTON_WIDTH, height: ACTION_BUTTON_HEIGHT,
         text: '', enabled: false, onClick: () => this.select(action),
       });
-      const cost = scene.add.text(x, 670, '', textStyle).setOrigin(0.5, 0);
-      const detail = scene.add.text(x, 692, '', textStyle).setOrigin(0.5, 0);
+      const cost = scene.add.text(x, 674, '', textStyle).setOrigin(0.5, 0);
+      const detail = scene.add.text(x, 697, '', textStyle).setOrigin(0.5, 0);
       this.buttons.push(button);
       this.costs.push(cost);
       this.details.push(detail);
       this.add([button, cost, detail]);
     });
+    this.endTurn = new Button(scene, { x: ACTION_BUTTON_FIRST_X + 4 * ACTION_BUTTON_STEP, y: ACTION_BUTTON_Y, width: ACTION_BUTTON_WIDTH, height: ACTION_BUTTON_HEIGHT, text: '', onClick: onEndTurn });
+    this.add(this.endTurn);
     this.highlight = scene.add.graphics();
     this.add(this.highlight);
     this.setScrollFactor(0);
@@ -98,6 +103,11 @@ export class ActionBar extends Phaser.GameObjects.Container {
     this.refreshEnabled();
   }
 
+  setEndTurnBlocked(blocked: boolean): void {
+    this.endTurnBlocked = blocked;
+    this.refreshEnabled();
+  }
+
   override destroy(fromScene?: boolean): void {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -121,10 +131,12 @@ export class ActionBar extends Phaser.GameObjects.Container {
 
   private refreshEnabled(): void {
     this.buttons.forEach((button, index) => button.setEnabled(!this.inputBlocked && this.enabled[actions[index]]));
+    this.endTurn.setEnabled(!this.inputBlocked && !this.endTurnBlocked);
   }
 
   private refreshText(): void {
     if (this.destroyed) return;
+    this.endTurn.setText(t('actions.endTurn'));
     actions.forEach((action, index) => {
       this.buttons[index].setText(`${index + 1}  ${t(`actions.${action}`)}`);
       this.costs[index].setText(`${t('actions.snow')}: ${balance.actions[action].cost}`);
@@ -137,7 +149,7 @@ export class ActionBar extends Phaser.GameObjects.Container {
   private drawSelection(): void {
     this.highlight.clear();
     if (this.selected === null) return;
-    const x = 96 + actions.indexOf(this.selected) * 276;
-    this.highlight.lineStyle(4, colors.ice).strokeRoundedRect(x - 3, 597, 266, 70, buttonTheme.radius);
+    const x = ACTION_BUTTON_FIRST_X + actions.indexOf(this.selected) * ACTION_BUTTON_STEP;
+    this.highlight.lineStyle(4, colors.ice).strokeRoundedRect(x - ACTION_BUTTON_WIDTH / 2 - 3, ACTION_BUTTON_Y - ACTION_BUTTON_HEIGHT / 2 - 3, ACTION_BUTTON_WIDTH + 6, ACTION_BUTTON_HEIGHT + 6, buttonTheme.radius);
   }
 }
