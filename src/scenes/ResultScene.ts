@@ -5,9 +5,12 @@ import { startRun } from '../game/RunState';
 import { subscribeLanguage, t } from '../i18n/i18n';
 import type { AddRecordResult, RecordEntry } from '../storage/records';
 import { Button } from '../ui/Button';
-import { RecordsTable } from '../ui/RecordsTable';
-import { colors, layout, panel, typography } from '../ui/theme';
 import { cssColor } from '../ui/easter/minerMouse';
+import { RecordsTable } from '../ui/RecordsTable';
+import { SnowEffects } from '../ui/SnowEffects';
+import { TEXTURE_KEYS } from '../ui/sprites/animationKeys';
+import { colors, layout, panel, typography } from '../ui/theme';
+import { playSnowFadeIn, transitionWithSnow } from '../ui/transitions';
 
 export interface ResultSceneData {
   status: 'won' | 'lost';
@@ -66,24 +69,42 @@ export class ResultScene extends Phaser.Scene {
     audioManager.playMusic(MUSIC_KEYS.result);
     const { records, best, noticeKey } = resultView(data);
     this.cameras.main.setBackgroundColor(colors.background);
+
+    // Праздничный фон + мягкий падающий снег
+    if (this.textures.exists(TEXTURE_KEYS.menuBg)) {
+      this.add.image(layout.centerX, layout.centerY, TEXTURE_KEYS.menuBg).setDisplaySize(layout.width, layout.height).setAlpha(0.45);
+    }
+    const snowFx = new SnowEffects(this, true);
+    if (data.status === 'won') {
+      snowFx.playSnowBurst({ x: 360, y: 180 }, 18, 0xffe066);
+      snowFx.playSnowBurst({ x: 920, y: 180 }, 18, 0xffe066);
+    }
+
     const frame = this.add.graphics();
-    frame.fillStyle(panel.fill).fillRoundedRect(32, 40, 1216, 640, panel.radius);
-    frame.lineStyle(panel.borderWidth, panel.border).strokeRoundedRect(32, 40, 1216, 640, panel.radius);
+    frame.fillStyle(panel.fill, 0.92).fillRoundedRect(32, 40, 1216, 640, panel.radius);
+    frame.lineStyle(3, panel.border).strokeRoundedRect(32, 40, 1216, 640, panel.radius);
+
     const makeText = (x: number, y: number, size: number, color: string): Phaser.GameObjects.Text =>
       this.add.text(x, y, '', { fontFamily: typography.bodyFontFamily, fontSize: `${size}px`, color }).setOrigin(0.5);
-    const title = makeText(layout.centerX, 105, typography.sizes.title, typography.color);
+    const title = makeText(layout.centerX, 105, typography.sizes.title, data.status === 'won' ? '#ffe58f' : typography.color);
     const score = makeText(320, 240, typography.sizes.heading, typography.color);
     const record = makeText(320, 305, typography.sizes.body, typography.mutedColor);
     const notice = makeText(320, 365, typography.sizes.body, typography.color);
     const easter = makeText(320, 430, typography.sizes.body, cssColor(colors.accent));
     if (data.recordsResult?.available !== false) new RecordsTable(this, 620, 190, records);
+
     let starting = false;
     const replay = new Button(this, { x: 460, y: 585, text: '', onClick: () => {
       if (starting) return;
       starting = true;
-      this.scene.start('GameScene', { run: startRun() });
+      transitionWithSnow(this, () => this.scene.start('GameScene', { run: startRun() }));
     } });
-    const menu = new Button(this, { x: 820, y: 585, text: '', onClick: () => this.scene.start('MenuScene') });
+    const menu = new Button(this, { x: 820, y: 585, text: '', onClick: () => {
+      if (starting) return;
+      starting = true;
+      transitionWithSnow(this, () => this.scene.start('MenuScene'));
+    } });
+
     const fit = (item: Phaser.GameObjects.Text, value: string, width: number): void => {
       item.setScale(1).setText(value);
       if (item.width > width) item.setScale(width / item.width, 1);
@@ -98,10 +119,13 @@ export class ResultScene extends Phaser.Scene {
       menu.setText(t('mainMenu'));
     };
     refreshTexts();
+    playSnowFadeIn(this);
+
     const unsubscribe = subscribeLanguage(refreshTexts);
     const cleanup = (): void => {
       this.events.off(Phaser.Scenes.Events.SHUTDOWN, cleanup);
       this.events.off(Phaser.Scenes.Events.DESTROY, cleanup);
+      snowFx.destroy();
       unsubscribe(); replay.destroy(); menu.destroy();
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);

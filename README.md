@@ -99,6 +99,14 @@ npm run preview  # локальный предпросмотр собранно�
 | `public/audio/sfx/defeat.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
 | `public/audio/sfx/ui_click.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
 | `public/audio/sfx/stun.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| Процедурный UI, 3D-тайлы и частицы (`src/ui/TileView.ts`, `ornateChrome.ts`, `SnowEffects.ts`, `PauseShieldButton.ts`) | Команда проекта Kernel | MIT / Original | Оригинальный код команды (Phaser Graphics) |
+| `public/assets/bg/room_bg.png`, `menu_bg.png` | Google Gemini Image Generation (Antigravity) + ресайз/оптимизация команды Kernel | Google Generative AI Terms (свободное использование вывода; оригинальная работа в рамках хакатона) | https://ai.google.dev/gemini-api/terms |
+| `public/assets/props/prop_tree.png`, `prop_fireplace.png`, `prop_snowdrift.png` | Google Gemini Image Generation (Antigravity) + хромакей/альфа-постобработка (Python Pillow, команда Kernel) | Google Generative AI Terms (свободное использование вывода; не копирует коммерческий арт) | https://ai.google.dev/gemini-api/terms |
+| `public/assets/sprites/nutcracker.png`, `snowman.png`, `snowball.png` | Google Gemini Image Generation (Antigravity) + хромакей/альфа-постобработка (Python Pillow, команда Kernel) | Google Generative AI Terms (свободное использование вывода; не копирует коммерческий арт) | https://ai.google.dev/gemini-api/terms |
+| `public/assets/sprites/mouse.png`, `candle_mouse.png`, `miner_mouse.png`, `mouse_king.png` | Google Gemini Image Generation (Antigravity) + хромакей/альфа-постобработка (Python Pillow, команда Kernel) | Google Generative AI Terms (свободное использование вывода; не копирует коммерческий арт) | https://ai.google.dev/gemini-api/terms |
+| `public/assets/icons/icon_roll.png`, `icon_drift.png`, `icon_push.png`, `icon_snowman.png` | Команда проекта Kernel (композитинг в Python Pillow из спрайтов команды) | Google Generative AI Terms + MIT (композитинг команды) | https://ai.google.dev/gemini-api/terms |
+
+> **Пояснение по сгенерированным спрайтам (`public/assets/`):** все 12 исходных изображений сгенерированы командой в пределах 56 часов хакатона через Google Gemini Image Generation (Antigravity) по оригинальным промптам без копирования существующих коммерческих игр, затем вручную очищены от фона (flood-fill chroma key + defringe в Python Pillow). По [условиям Google Generative AI](https://ai.google.dev/gemini-api/terms) Google не претендует на права собственности на сгенерированный вывод; команда свободно использует эти файлы в проекте хакатона.
 
 ## Пасхалки и источники
 

@@ -1,66 +1,72 @@
 import Phaser from 'phaser';
-import balance from '../data/balance.json';
 import { audioManager } from '../audio/AudioManager';
 import { musicForLevel, SFX_KEYS, type SfxKey } from '../audio/keys';
+import balance from '../data/balance.json';
 import { buildSnowdrift, placeSnowman, pushToIce, rollSnowball, type ActionResult } from '../game/actions';
 import type { Dir } from '../game/Grid';
 import { getLevelDef } from '../game/LevelLoader';
+import { faceTarget } from '../game/Nutcracker';
 import { applyTurn, onRunFinished, openLevel, startRun, type LevelSession, type RunState } from '../game/RunState';
-import { addRecord } from '../storage/records';
 import { endTurn, type TurnResult } from '../game/TurnManager';
+import type { ActionKind, GameEvent, GameState, Pos } from '../game/types';
 import { hasPendingWaves } from '../game/waves';
-import type { ActionKind, GameEvent, GameState, Pos, Unit, UnitKind } from '../game/types';
+import { subscribeLanguage, t } from '../i18n/i18n';
+import { addRecord } from '../storage/records';
 import { ActionBar } from '../ui/ActionBar';
+import { CameraController } from '../ui/CameraController';
 import { HUD } from '../ui/HUD';
-import { TutorialHints, type TutorialActionResult } from '../ui/TutorialHints';
-import { LevelHint } from '../ui/LevelHint';
-import { createMinerMouseTexture } from '../ui/easter/minerMouse';
+import { PauseShieldButton } from '../ui/PauseShieldButton';
+import {
+  ISO_FIELD_AREA,
+  isoDepth,
+  isoLayoutFor,
+  screenToTile,
+  tileToScreen,
+  type IsoLayout,
+} from '../ui/iso';
 import { createShanyrakTexture } from '../ui/easter/shanyrakTile';
-import { PauseOverlay } from '../ui/PauseOverlay';
-import { Button } from '../ui/Button';
-import { subscribeLanguage, t, type TranslationKey } from '../i18n/i18n';
+import {
+  ACTION_BUTTON_FIRST_X,
+  ACTION_BUTTON_HEIGHT,
+  ACTION_BUTTON_STEP,
+  ACTION_BUTTON_WIDTH,
+  ACTION_BUTTON_Y,
+  SCREEN_HEIGHT,
+  SCREEN_WIDTH,
+} from '../ui/layout';
+import { LevelHint } from '../ui/LevelHint';
 import { NutcrackerView } from '../ui/NutcrackerView';
+import { PauseOverlay } from '../ui/PauseOverlay';
+import { RoomBackdrop } from '../ui/RoomBackdrop';
+import { SnowEffects } from '../ui/SnowEffects';
+import { UnitView } from '../ui/sprites/UnitView';
 import { TileView } from '../ui/TileView';
-import { FIELD_AREA, ACTION_BUTTON_FIRST_X, ACTION_BUTTON_STEP, ACTION_BUTTON_Y, ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT, layoutFor, tileAt, tileCenter, type Layout } from '../ui/layout';
+import { playSnowFadeIn, transitionWithSnow } from '../ui/transitions';
+import { TutorialHints, type TutorialActionResult } from '../ui/TutorialHints';
 
-// Слои сцены. NutcrackerView сам ставит себе depth 20 и остаётся поверх всего.
+// Мировые слои сцены. Внутри unitLayer юниты и Щелкунчик сортируются по x + y.
 const DEPTH_TILES = 0;
-const DEPTH_MARKS = 5;
-const DEPTH_UNITS = 10;
-
-const UNIT_COLORS: Record<UnitKind, number> = {
-  nutcracker: 0xc0392b,
-  snowman: 0xffffff,
-  snowball: 0xdfeaf2,
-  mouse: 0x8d8d8d,
-  candleMouse: 0xd8a24a,
-  minerMouse: 0x6d5a45,
-  mouseKing: 0x7a3b8f,
-};
-
-const UNIT_LABELS: Record<UnitKind, TranslationKey> = {
-  nutcracker: 'unit.nutcracker',
-  snowman: 'unit.snowman',
-  snowball: 'unit.snowball',
-  mouse: 'unit.mouse',
-  candleMouse: 'unit.candleMouse',
-  minerMouse: 'unit.minerMouse',
-  mouseKing: 'unit.mouseKing',
-};
+const DEPTH_MARKS = 120;
+const DEPTH_UNITS = 180;
 
 function samePos(a: Pos, b: Pos): boolean {
   return a.x === b.x && a.y === b.y;
 }
 
 /**
- * Игровая сцена: показывает текущий уровень, принимает выбор клеток и подсвечивает цели.
- * Правил здесь нет: ход считает TurnManager, исход и переходы — RunState.
- * События (this.events): 'tileSelected' (Pos), 'tileDeselected'.
+ * Игровая сцена (этап 2): изометрический вид, живая камера (зум, слежение, тряска),
+ * спрайты с анимациями и моушн-эффекты снега.
+ * Игровых правил здесь нет: ход считает TurnManager, исход и переходы — RunState.
  */
 export class GameScene extends Phaser.Scene {
   private session!: LevelSession;
-  private layout!: Layout;
+  private isoLayout!: IsoLayout;
+  private uiCamera!: Phaser.Cameras.Scene2D.Camera;
+  private cameraCtrl!: CameraController;
+  private roomBackdrop!: RoomBackdrop;
+  private snowEffects!: SnowEffects;
   private tileViews: TileView[] = [];
+  private unitViews: Map<string, UnitView> = new Map();
   private tileLayer!: Phaser.GameObjects.Container;
   private markLayer!: Phaser.GameObjects.Container;
   private unitLayer!: Phaser.GameObjects.Container;
@@ -69,6 +75,7 @@ export class GameScene extends Phaser.Scene {
   private targets: Pos[] = [];
   private inputEnabled = true;
   private processing = false;
+  private transitioning = false;
   private action: ActionKind | null = null;
   private pendingPointer: { id: number; pos: Pos; action: ActionKind | null } | null = null;
   private actionEvents: GameEvent[] = [];
@@ -81,7 +88,7 @@ export class GameScene extends Phaser.Scene {
   private shanyrakDecor: Phaser.GameObjects.Image | null = null;
   private tutorialOperation = 0;
   private pauseOverlay: PauseOverlay | null = null;
-  private pauseButton: Button | null = null;
+  private pauseButton: PauseShieldButton | null = null;
   private unsubscribePauseLanguage: (() => void) | null = null;
   private unsubscribeUnitLanguage: (() => void) | null = null;
   private paused = false;
@@ -95,10 +102,11 @@ export class GameScene extends Phaser.Scene {
     super({ key: 'GameScene' });
   }
 
-  /**
-   * Запуск уровня. По умолчанию — текущий уровень забега (run) или новый забег.
-   * state задаёт готовое состояние уровня (для тестов и отладки), волны тогда не спавнятся.
-   */
+  /** Текущая изометрическая раскладка (единая проекция для координации с Бекой). */
+  getIsoLayout(): IsoLayout {
+    return this.isoLayout;
+  }
+
   init(data?: { state?: GameState; run?: RunState; inputLock?: boolean }): void {
     const session = openLevel(data?.run ?? startRun());
     this.session = data?.state ? { ...session, state: data.state, turnBase: data.state } : session;
@@ -106,6 +114,7 @@ export class GameScene extends Phaser.Scene {
     this.targets = [];
     this.inputEnabled = true;
     this.processing = data?.inputLock === true;
+    this.transitioning = false;
     this.action = null;
     this.pendingPointer = null;
     this.actionEvents = [];
@@ -115,15 +124,34 @@ export class GameScene extends Phaser.Scene {
     this.tutorialOperation = 0;
     this.paused = false;
     this.tileViews = [];
+    this.unitViews = new Map();
     this.nutcrackerView = null;
+    this.shanyrakDecor = null;
   }
 
   create(): void {
     audioManager.attachSoundManager(this.sound);
     audioManager.playMusic(musicForLevel(this.state.levelId));
+
+    // Двойная камера: main — мировой вид с зумом/слежением/тряской, uiCamera — статичный HUD.
+    this.cameraCtrl = new CameraController(this, 1.0);
+    this.uiCamera = this.cameras.add(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    this.uiCamera.setScroll(0, 0).setZoom(1);
+
+    // 1. Мировые слои (фон гостиной, ёлка, камин, тайлы, подсветки, юниты, частицы снега)
+    this.roomBackdrop = new RoomBackdrop(this);
     this.tileLayer = this.add.container(0, 0).setDepth(DEPTH_TILES);
     this.markLayer = this.add.container(0, 0).setDepth(DEPTH_MARKS);
     this.unitLayer = this.add.container(0, 0).setDepth(DEPTH_UNITS);
+    this.snowEffects = new SnowEffects(this, true);
+
+    this.uiCamera.ignore([
+      ...this.roomBackdrop.getWorldObjects(),
+      this.tileLayer,
+      this.markLayer,
+      this.unitLayer,
+      ...this.snowEffects.getWorldObjects(),
+    ]);
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointerup', this.onPointerUp, this);
@@ -132,25 +160,53 @@ export class GameScene extends Phaser.Scene {
     this.game.events.on(Phaser.Core.Events.BLUR, this.cancelPointer, this);
     this.events.once('shutdown', this.onShutdown, this);
 
-    this.render();
-    this.unsubscribeUnitLanguage = subscribeLanguage(() => this.renderUnits());
+    this.render(false);
+    this.unsubscribeUnitLanguage = subscribeLanguage(() => this.renderUnits(false));
+
+    // 2. UI-слои (видны только через uiCamera — никогда не зумируются и не трясутся!)
+    const beforeUi = new Set(this.children.list);
+
     this.hud = new HUD(this);
-    this.actionBar = new ActionBar(this, action => this.selectAction(action), () => this.finishTurn());
+    this.actionBar = new ActionBar(
+      this,
+      (action) => this.selectAction(action),
+      () => this.finishTurn(),
+    );
     if (this.state.levelId === '1') {
-      this.tutorial = new TutorialHints(this, { levelId: this.state.levelId, onComplete: () => this.refreshUI() });
+      this.tutorial = new TutorialHints(this, {
+        levelId: this.state.levelId,
+        onComplete: () => this.refreshUI(),
+      });
     }
     if (this.state.levelId !== '1') {
       this.levelHint = new LevelHint(this, this.state.levelId);
     }
     this.pauseOverlay = new PauseOverlay(this, {
       onResume: () => this.resumeGame(),
-      onMenu: () => this.scene.start('MenuScene'),
+      onMenu: () =>
+        transitionWithSnow(this, () => this.scene.start('MenuScene'), this.uiCamera),
     });
-    this.pauseButton = new Button(this, { x: 1130, y: 125, width: 180, height: 56,
-      text: t('pauseButton'), onClick: () => this.openPause() });
-    this.unsubscribePauseLanguage = subscribeLanguage(() => this.pauseButton?.setText(t('pauseButton')));
+    this.pauseButton = new PauseShieldButton(
+      this,
+      1206,
+      50,
+      t('pauseButton'),
+      () => this.openPause(),
+    );
+    this.unsubscribePauseLanguage = subscribeLanguage(() =>
+      this.pauseButton?.setText(t('pauseButton')),
+    );
+
+    const uiObjects = this.children.list.filter((obj) => !beforeUi.has(obj));
+    this.cameras.main.ignore(uiObjects);
+
     this.input.keyboard?.on('keydown-ESC', this.onEscape);
     this.refreshUI();
+
+    // Плавный вход на уровень: снежная вспышка + наезд камеры от 0.9 до 1.0
+    playSnowFadeIn(this, this.uiCamera);
+    this.cameraCtrl.playLevelIntro();
+
     if (this.processing) this.unlockAfterTurn();
   }
 
@@ -158,26 +214,19 @@ export class GameScene extends Phaser.Scene {
     return this.session.state;
   }
 
-  /**
-   * Заменяет состояние уровня и перерисовывает поле без пересоздания сцены.
-   * Выделение снимается (с 'tileDeselected'), если клетка вышла за поле.
-   * Переданный state не изменяется.
-   */
-  setState(state: GameState): void {
+  setState(state: GameState, animateUnits = true): void {
     this.session = { ...this.session, state };
     if (this.selected && !state.grid.inBounds(this.selected.x, this.selected.y)) {
       this.clearSelection();
     }
-    this.render();
+    this.render(animateUnits);
     if (this.hud && this.actionBar) this.refreshUI();
   }
 
-  /** Выбранная клетка (копия) или null. */
   getSelectedTile(): Pos | null {
     return this.selected ? { ...this.selected } : null;
   }
 
-  /** Снимает выделение; если оно было, эмитит 'tileDeselected'. */
   clearSelection(): void {
     if (!this.selected) return;
     this.selected = null;
@@ -185,7 +234,6 @@ export class GameScene extends Phaser.Scene {
     this.events.emit('tileDeselected');
   }
 
-  /** Включает или блокирует выбор клеток (пауза, окна поверх поля). */
   setInputEnabled(enabled: boolean): void {
     this.inputEnabled = enabled;
     if (!enabled) this.cancelPointer();
@@ -193,12 +241,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private syncInput(): void {
-    this.actionBar?.setInputBlocked(!this.inputEnabled || this.paused || this.processing);
-    this.tutorial?.setInputBlocked(!this.inputEnabled || this.paused);
+    this.actionBar?.setInputBlocked(!this.inputEnabled || this.paused || this.processing || this.transitioning);
+    this.tutorial?.setInputBlocked(!this.inputEnabled || this.paused || this.transitioning);
   }
 
   private openPause(): void {
-    if (this.paused || !this.pauseOverlay) return;
+    if (this.paused || this.transitioning || !this.pauseOverlay) return;
     this.paused = true;
     this.cancelPointer();
     this.syncInput();
@@ -222,13 +270,24 @@ export class GameScene extends Phaser.Scene {
   }
 
   private selectAction(action: ActionKind | null): void {
-    if (action && (!this.inputEnabled || this.paused || this.processing || !this.actionAllowed(action))) return;
+    if (action && (!this.inputEnabled || this.paused || this.processing || this.transitioning || !this.actionAllowed(action))) {
+      return;
+    }
     this.cancelPointer();
     this.action = action;
     this.clearSelection();
     this.tutorial?.onActionSelected(action);
     this.setTargetHighlights(action ? this.validTargets(action) : []);
     this.events.emit('actionSelected', action);
+
+    // Мягкий фокус на Щелкунчике при выборе действия
+    if (action) {
+      const nut = this.state.units.find((u) => u.kind === 'nutcracker');
+      if (nut) this.cameraCtrl.focusOn(tileToScreen(nut.pos, this.isoLayout));
+    } else {
+      this.cameraCtrl.returnToCenter(260);
+    }
+
     if (this.tutorial) this.refreshUI();
   }
 
@@ -241,18 +300,35 @@ export class GameScene extends Phaser.Scene {
     return false;
   }
 
-  private tutorialResult(action: ActionKind, pos: Pos, before: GameState, result: ActionResult, eventId: string): TutorialActionResult | null {
+  private tutorialResult(
+    action: ActionKind,
+    pos: Pos,
+    before: GameState,
+    result: ActionResult,
+    eventId: string,
+  ): TutorialActionResult | null {
     if (!result.ok) return null;
     if (action === 'pushToIce') {
-      const target = before.units.find(unit => unit.kind === 'mouse' && samePos(unit.pos, pos));
-      const moved = result.state.units.find(unit => unit.id === target?.id);
+      const target = before.units.find((unit) => unit.kind === 'mouse' && samePos(unit.pos, pos));
+      const moved = result.state.units.find((unit) => unit.id === target?.id);
       if (!target || !moved || !result.state.grid.inBounds(moved.pos.x, moved.pos.y)) return null;
-      const stunned = result.events.some(event => event.type === 'stunned' && event.unitId === target.id);
-      return { eventId, action, success: true, targetKind: target.kind, targetId: target.id,
-        destination: moved.pos, destinationKind: result.state.grid.get(moved.pos.x, moved.pos.y).kind === 'ice' ? 'ice' : 'other', stunned };
+      const stunned = result.events.some((event) => event.type === 'stunned' && event.unitId === target.id);
+      return {
+        eventId,
+        action,
+        success: true,
+        targetKind: target.kind,
+        targetId: target.id,
+        destination: moved.pos,
+        destinationKind: result.state.grid.get(moved.pos.x, moved.pos.y).kind === 'ice' ? 'ice' : 'other',
+        stunned,
+      };
     }
     if (action === 'rollSnowball') {
-      const hit = result.events.find(event => event.type === 'hit' && before.units.some(unit => unit.id === event.unitId && unit.kind === 'mouse'));
+      const hit = result.events.find(
+        (event) =>
+          event.type === 'hit' && before.units.some((unit) => unit.id === event.unitId && unit.kind === 'mouse'),
+      );
       if (!hit || hit.type !== 'hit') return null;
       return { eventId, action, success: true, targetKind: 'mouse', targetId: hit.unitId, hit: true };
     }
@@ -263,19 +339,25 @@ export class GameScene extends Phaser.Scene {
     if (!this.tutorial?.getStep()) return true;
     if (!result) return false;
     const confirmed = this.tutorialResult(action, pos, this.state, result, 'preview');
-    return !!confirmed && ((confirmed.action === 'pushToIce' && confirmed.destinationKind === 'ice' && confirmed.stunned)
-      || (confirmed.action === 'rollSnowball' && confirmed.hit));
+    return (
+      !!confirmed &&
+      ((confirmed.action === 'pushToIce' && confirmed.destinationKind === 'ice' && confirmed.stunned) ||
+        (confirmed.action === 'rollSnowball' && confirmed.hit))
+    );
   }
 
   private directionTo(pos: Pos): Dir | null {
-    const nut = this.state.units.find(unit => unit.kind === 'nutcracker');
+    const nut = this.state.units.find((unit) => unit.kind === 'nutcracker');
     if (!nut) return null;
     const dx = pos.x - nut.pos.x;
     const dy = pos.y - nut.pos.y;
     if ((dx === 0) === (dy === 0)) return null;
     const dir: Dir = { dx: dx === 0 ? 0 : dx > 0 ? 1 : -1, dy: dy === 0 ? 0 : dy > 0 ? 1 : -1 };
-    return this.state.grid.line(nut.pos, dir, this.state.grid.width + this.state.grid.height)
-      .some(cell => samePos(cell, pos)) ? dir : null;
+    return this.state.grid
+      .line(nut.pos, dir, this.state.grid.width + this.state.grid.height)
+      .some((cell) => samePos(cell, pos))
+      ? dir
+      : null;
   }
 
   private tryAction(action: ActionKind, pos: Pos): ActionResult | null {
@@ -302,67 +384,138 @@ export class GameScene extends Phaser.Scene {
 
   private refreshUI(): void {
     const actions: ActionKind[] = ['rollSnowball', 'buildSnowdrift', 'pushToIce', 'placeSnowman'];
-    const enabled = Object.fromEntries(actions.map(action => [action,
-      this.actionAllowed(action) && this.validTargets(action).length > 0,
-    ])) as Record<ActionKind, boolean>;
+    const enabled = Object.fromEntries(
+      actions.map((action) => [action, this.actionAllowed(action) && this.validTargets(action).length > 0]),
+    ) as Record<ActionKind, boolean>;
     this.hud.update(this.state, this.session.run.score);
     this.actionBar.update(this.state, {
-      enabled, pushUsedThisTurn: this.state.pushUsedThisTurn,
-      snowmenPlaced: this.state.units.filter(unit => unit.kind === 'snowman').length,
+      enabled,
+      pushUsedThisTurn: this.state.pushUsedThisTurn,
+      snowmenPlaced: this.state.units.filter((unit) => unit.kind === 'snowman').length,
     });
     this.syncInput();
-    this.actionBar.setEndTurnBlocked(this.endTurnRestricted || !!this.tutorial?.getStep() || this.state.status !== 'playing');
+    this.actionBar.setEndTurnBlocked(
+      this.endTurnRestricted || !!this.tutorial?.getStep() || this.state.status !== 'playing',
+    );
     this.setTargetHighlights(this.action ? this.validTargets(this.action) : []);
+
     if (this.tutorial) {
-      const mouse = this.state.units.find(unit => unit.kind === 'mouse');
-      const rect = (pos: Pos) => ({ x: this.layout.offsetX + pos.x * this.layout.tileSize,
-        y: this.layout.offsetY + pos.y * this.layout.tileSize, width: this.layout.tileSize, height: this.layout.tileSize });
-      this.tutorial.updateHighlights({ actions: {
-        pushToIce: { x: ACTION_BUTTON_FIRST_X + 2 * ACTION_BUTTON_STEP - ACTION_BUTTON_WIDTH / 2, y: ACTION_BUTTON_Y - ACTION_BUTTON_HEIGHT / 2, width: ACTION_BUTTON_WIDTH, height: ACTION_BUTTON_HEIGHT },
-        rollSnowball: { x: ACTION_BUTTON_FIRST_X - ACTION_BUTTON_WIDTH / 2, y: ACTION_BUTTON_Y - ACTION_BUTTON_HEIGHT / 2, width: ACTION_BUTTON_WIDTH, height: ACTION_BUTTON_HEIGHT },
-      }, mouse: mouse ? rect(mouse.pos) : null });
+      const mouse = this.state.units.find((unit) => unit.kind === 'mouse');
+      const mouseRect = mouse
+        ? (() => {
+            const world = tileToScreen(mouse.pos, this.isoLayout);
+            const screen = this.cameraCtrl.worldToScreen(world.x, world.y);
+            const w = this.isoLayout.tileWidth * this.cameraCtrl.getZoom();
+            const h = this.isoLayout.tileHeight * 1.45 * this.cameraCtrl.getZoom();
+            return { x: screen.x - w / 2, y: screen.y - h * 0.68, width: w, height: h };
+          })()
+        : null;
+
+      this.tutorial.updateHighlights({
+        actions: {
+          pushToIce: {
+            x: ACTION_BUTTON_FIRST_X + 2 * ACTION_BUTTON_STEP - ACTION_BUTTON_WIDTH / 2,
+            y: ACTION_BUTTON_Y - ACTION_BUTTON_HEIGHT / 2,
+            width: ACTION_BUTTON_WIDTH,
+            height: ACTION_BUTTON_HEIGHT,
+          },
+          rollSnowball: {
+            x: ACTION_BUTTON_FIRST_X - ACTION_BUTTON_WIDTH / 2,
+            y: ACTION_BUTTON_Y - ACTION_BUTTON_HEIGHT / 2,
+            width: ACTION_BUTTON_WIDTH,
+            height: ACTION_BUTTON_HEIGHT,
+          },
+        },
+        mouse: mouseRect,
+      });
     }
   }
 
-  /**
-   * Подсвечивает клетки-цели, которые передал вызывающий код (ActionBar).
-   * Пустой массив снимает подсветку. Сцена сама цели не выбирает.
-   */
   setTargetHighlights(tiles: Pos[]): void {
     this.targets = tiles.map((p) => ({ ...p }));
     this.applyMarks();
   }
 
-  /**
-   * Конец хода: TurnManager с уроном снеговика из balance и флагом ожидаемых волн,
-   * затем resolveTurn. Кнопки здесь нет (её добавляет B3).
-   */
   finishTurn(actionEvents: GameEvent[] = this.actionEvents): void {
-    if (!this.inputEnabled || this.paused || this.processing || this.endTurnRestricted || this.tutorial?.getStep() || this.session.run.status !== 'running') return;
+    if (
+      !this.inputEnabled ||
+      this.paused ||
+      this.processing ||
+      this.transitioning ||
+      this.endTurnRestricted ||
+      this.tutorial?.getStep() ||
+      this.session.run.status !== 'running'
+    ) {
+      return;
+    }
     this.processing = true;
     this.cancelPointer();
     this.actionBar.setInputBlocked(true);
-    const result = endTurn(this.state, {
+
+    const before = this.state;
+    const result = endTurn(before, {
       snowmanDamage: balance.actions.placeSnowman.damage,
-      hasPendingWaves: hasPendingWaves(this.state, this.session.def, this.session.carry),
+      hasPendingWaves: hasPendingWaves(before, this.session.def, this.session.carry),
     });
+
+    this.playTurnVisualEffects(before, result.events);
     this.playEvents(result.events);
+    this.cameraCtrl.returnToCenter(320);
+
     this.resolveTurn(result, actionEvents);
     this.actionEvents = [];
     this.unlockAfterTurn();
   }
 
+  private playTurnVisualEffects(before: GameState, events: readonly GameEvent[]): void {
+    const snowmen = before.units.filter((u) => u.kind === 'snowman');
+    let treePos: Pos | null = null;
+    for (let y = 0; y < before.grid.height && !treePos; y++) {
+      for (let x = 0; x < before.grid.width; x++) {
+        if (before.grid.get(x, y).kind === 'tree') {
+          treePos = { x, y };
+          break;
+        }
+      }
+    }
+
+    for (const ev of events) {
+      if (ev.type === 'hit') {
+        const targetUnit = before.units.find((u) => u.id === ev.unitId);
+        if (targetUnit) {
+          const toPt = tileToScreen(targetUnit.pos, this.isoLayout);
+          if (snowmen.length > 0) {
+            // Снеговик бросает снежок по дуге в ближайшую сбитую мышь
+            const shooter = snowmen[0]!;
+            this.unitViews.get(shooter.id)?.playSnowmanThrow();
+            const fromPt = tileToScreen(shooter.pos, this.isoLayout);
+            this.snowEffects.playSnowballThrow(fromPt, toPt, { arcHeight: 28, grow: false, duration: 220 });
+          } else {
+            this.snowEffects.playSnowBurst(toPt, 14);
+          }
+          const isDouble = targetUnit.kind === 'mouseKing' && ev.damage >= 2;
+          this.unitViews.get(targetUnit.id)?.playHit(isDouble);
+          if (targetUnit.kind === 'mouseKing') {
+            this.cameraCtrl.shake(3.5, 150);
+            if (isDouble) this.snowEffects.playDoubleDamageFlash(toPt);
+          }
+        }
+      } else if (ev.type === 'melt') {
+        this.snowEffects.playMeltEffect(tileToScreen(ev.pos, this.isoLayout));
+      } else if (ev.type === 'heartLost') {
+        this.cameraCtrl.shake(4, 150);
+        if (treePos) this.snowEffects.playHeartLostEffect(tileToScreen(treePos, this.isoLayout));
+      }
+    }
+  }
+
   private unlockAfterTurn(): void {
-    this.time.delayedCall(200, () => {
+    this.time.delayedCall(260, () => {
       this.processing = false;
-      if (this.sys.isActive()) this.refreshUI();
+      if (this.sys.isActive() && !this.transitioning) this.refreshUI();
     });
   }
 
-  /**
-   * Обрабатывает итог хода: счётчики забега, спавн волн, переход на следующий уровень
-   * или экран результата. actionEvents — события действий игрока за ход.
-   */
   resolveTurn(result: TurnResult, actionEvents: GameEvent[] = []): void {
     if (this.session.run.status !== 'running') return;
     const applied = applyTurn(this.session, result, actionEvents);
@@ -370,43 +523,82 @@ export class GameScene extends Phaser.Scene {
     if (applied.outcome === 'playing') {
       this.session = applied.session;
       this.actionBar.resetSelection();
-      this.setState(applied.session.state);
+      this.setState(applied.session.state, true);
       return;
     }
 
     if (applied.outcome === 'advance') {
+      this.transitioning = true;
+      this.syncInput();
       const next = applied.session.run;
-      this.scene.restart({
-        run: next,
-        inputLock: true,
-        storyAfter: this.session.def.storyAfter,
-        storyBefore: getLevelDef(next.levelIndex).storyBefore,
+      this.cameraCtrl.playVictoryZoomOut();
+      this.snowEffects.playSnowBurst({ x: SCREEN_WIDTH / 2, y: SCREEN_HEIGHT / 2 }, 22, 0xffe066);
+      this.time.delayedCall(340, () => {
+        if (!this.sys.isActive()) return;
+        transitionWithSnow(
+          this,
+          () => {
+            this.scene.restart({
+              run: next,
+              inputLock: true,
+              storyAfter: this.session.def.storyAfter,
+              storyBefore: getLevelDef(next.levelIndex).storyBefore,
+            });
+          },
+          this.uiCamera,
+        );
       });
       return;
     }
 
+    this.transitioning = true;
+    this.syncInput();
     this.session = applied.session;
-    audioManager.playSfx(applied.session.run.status === 'won' ? SFX_KEYS.victory : SFX_KEYS.defeat);
+    const won = applied.session.run.status === 'won';
+    audioManager.playSfx(won ? SFX_KEYS.victory : SFX_KEYS.defeat);
     audioManager.stopMusic();
-    // Рекорд пишется здесь ровно один раз: onRunFinished защищён флагом finished.
-    const finish = onRunFinished(applied.session.run, addRecord);
-    if (finish.status === null) {
-      this.scene.start('MenuScene');
-      return;
+
+    if (won) {
+      this.cameraCtrl.playVictoryZoomOut();
+      this.snowEffects.playSnowBurst({ x: SCREEN_WIDTH / 2, y: 310 }, 24, 0xffe066);
+    } else {
+      this.nutcrackerView?.playDefeat();
+      this.cameraCtrl.shake(4, 150);
     }
-    this.scene.start('ResultScene', {
-      status: finish.status,
-      score: finish.score,
-      record: finish.record,
-      recordsResult: finish.recordsResult,
+
+    const finish = onRunFinished(applied.session.run, addRecord);
+    this.time.delayedCall(460, () => {
+      if (!this.sys.isActive()) return;
+      transitionWithSnow(
+        this,
+        () => {
+          if (finish.status === null) {
+            this.scene.start('MenuScene');
+            return;
+          }
+          this.scene.start('ResultScene', {
+            status: finish.status,
+            score: finish.score,
+            record: finish.record,
+            recordsResult: finish.recordsResult,
+          });
+        },
+        this.uiCamera,
+      );
     });
   }
 
+  private pointerToTile(pointer: Phaser.Input.Pointer): Pos | null {
+    // Защита зон HUD и ActionBar: тап/клик по панелям не срабатывает на поле
+    if (pointer.y < 98 || pointer.y > 578) return null;
+    const world = this.cameraCtrl.screenToWorld(pointer.x, pointer.y);
+    return screenToTile(world.x, world.y, this.isoLayout);
+  }
+
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
-    if (!this.inputEnabled || this.paused || this.processing || this.pendingPointer) return;
+    if (!this.inputEnabled || this.paused || this.processing || this.transitioning || this.pendingPointer) return;
     if (!pointer.wasTouch && pointer.button !== 0) return;
-    // Phaser.Scale.FIT уже переводит координаты указателя в логические 1280×720.
-    const pos = tileAt(pointer.x, pointer.y, this.layout);
+    const pos = this.pointerToTile(pointer);
     if (!pos) return;
     if (this.action) {
       if (!this.actionAllowed(this.action)) return;
@@ -424,32 +616,113 @@ export class GameScene extends Phaser.Scene {
     const pending = this.pendingPointer;
     if (!pending || pending.id !== pointer.id) return;
     this.cancelPointer();
-    if (!this.inputEnabled || this.paused || this.processing || pointer.wasCanceled
-      || (!pointer.wasTouch && pointer.button !== 0) || this.action !== pending.action) return;
-    const pos = tileAt(pointer.x, pointer.y, this.layout);
+    if (
+      !this.inputEnabled ||
+      this.paused ||
+      this.processing ||
+      this.transitioning ||
+      pointer.wasCanceled ||
+      (!pointer.wasTouch && pointer.button !== 0) ||
+      this.action !== pending.action
+    ) {
+      return;
+    }
+    const pos = this.pointerToTile(pointer);
     if (!pos || !samePos(pos, pending.pos)) return;
+
     if (this.action) {
       const action = this.action;
       if (!this.actionAllowed(action)) return;
       const before = this.state;
       const result = this.tryAction(action, pos);
       if (!result?.ok || !this.isTutorialTarget(action, pos, result)) return;
+
       this.processing = true;
+      this.syncInput();
       this.actionEvents.push(...result.events);
-      if (action === 'rollSnowball') audioManager.playSfx(SFX_KEYS.snowballRoll);
-      if (action === 'pushToIce' && result.events.some(event => event.type === 'stunned')) {
-        audioManager.playSfx(SFX_KEYS.iceSlide);
+
+      // Поворот и анимация Щелкунчика
+      const facing = faceTarget(before, pos, this.nutcrackerView?.getFacing() ?? 'right');
+      this.nutcrackerView?.setFacing(facing);
+      this.nutcrackerView?.playAction(action);
+
+      const finishAction = (): void => {
+        if (!this.sys.isActive()) return;
+        const tutorialResult = this.tutorialResult(
+          action,
+          pos,
+          before,
+          result,
+          `${this.session.run.runId}:${++this.tutorialOperation}`,
+        );
+        if (tutorialResult) this.tutorial?.onActionResolved(tutorialResult);
+        this.actionBar.resetSelection();
+        this.setState(result.state, true);
+        this.events.emit('actionResolved', { action, pos, before, result });
+        this.processing = false;
+        this.refreshUI();
+      };
+
+      const targetScreen = tileToScreen(pos, this.isoLayout);
+      const nutUnit = before.units.find((u) => u.kind === 'nutcracker');
+      const nutScreen = nutUnit ? tileToScreen(nutUnit.pos, this.isoLayout) : targetScreen;
+
+      if (action === 'rollSnowball') {
+        audioManager.playSfx(SFX_KEYS.snowballRoll);
+        const hitEv = result.events.find((e) => e.type === 'hit');
+        const hitUnit =
+          hitEv && hitEv.type === 'hit' ? before.units.find((u) => u.id === hitEv.unitId) : undefined;
+        const impactPos = hitUnit ? hitUnit.pos : pos;
+        const impactScreen = tileToScreen(impactPos, this.isoLayout);
+
+        this.cameraCtrl.focusOn(impactScreen, 450);
+
+        // Полёт кома синхронизирован с кадром удара и звуком попадания
+        this.snowEffects.playSnowballThrow(nutScreen, impactScreen, {
+          arcHeight: 12,
+          grow: true,
+          duration: 240,
+          onImpact: () => {
+            if (!this.sys.isActive()) return;
+            this.playEvents(result.events);
+            if (hitEv && hitEv.type === 'hit' && hitUnit) {
+              const isKing = hitUnit.kind === 'mouseKing';
+              const isDouble = isKing && hitEv.damage >= 2;
+              this.unitViews.get(hitUnit.id)?.playHit(isDouble);
+              if (isKing) {
+                this.cameraCtrl.shake(3.5, 150);
+                if (isDouble) this.snowEffects.playDoubleDamageFlash(impactScreen);
+              }
+            }
+            finishAction();
+          },
+        });
+        return;
       }
+
+      if (action === 'pushToIce') {
+        const pushedUnit = before.units.find((u) => samePos(u.pos, pos));
+        const movedUnit = pushedUnit ? result.state.units.find((u) => u.id === pushedUnit.id) : undefined;
+        const destScreen = movedUnit ? tileToScreen(movedUnit.pos, this.isoLayout) : targetScreen;
+
+        this.cameraCtrl.focusOn(destScreen, 420);
+        this.snowEffects.playIceSlideSparks(targetScreen, destScreen);
+        if (result.events.some((event) => event.type === 'stunned')) {
+          audioManager.playSfx(SFX_KEYS.iceSlide);
+        }
+        this.playEvents(result.events);
+        finishAction();
+        return;
+      }
+
+      // buildSnowdrift / placeSnowman
+      this.cameraCtrl.focusOn(targetScreen, 380);
+      this.snowEffects.playSnowBurst(targetScreen, 16);
       this.playEvents(result.events);
-      const tutorialResult = this.tutorialResult(action, pos, before, result, `${this.session.run.runId}:${++this.tutorialOperation}`);
-      if (tutorialResult) this.tutorial?.onActionResolved(tutorialResult);
-      this.actionBar.resetSelection();
-      this.setState(result.state);
-      this.events.emit('actionResolved', { action, pos, before, result });
-      this.processing = false;
-      this.refreshUI();
+      finishAction();
       return;
     }
+
     if (this.selected && samePos(this.selected, pos)) {
       this.clearSelection();
       return;
@@ -476,11 +749,17 @@ export class GameScene extends Phaser.Scene {
     this.pauseOverlay?.destroy();
     this.pauseOverlay = null;
     this.tweens.killAll();
+    this.cameraCtrl?.destroy();
+    this.roomBackdrop?.destroy();
+    this.snowEffects?.destroy();
     this.nutcrackerView?.destroy();
     this.nutcrackerView = null;
+    for (const v of this.tileViews) v.destroy();
     this.tileViews = [];
     this.shanyrakDecor?.destroy();
     this.shanyrakDecor = null;
+    for (const u of this.unitViews.values()) u.destroy();
+    this.unitViews.clear();
     this.actionEvents = [];
     this.tutorial?.destroy();
     this.tutorial = null;
@@ -490,24 +769,18 @@ export class GameScene extends Phaser.Scene {
     this.actionBar = undefined!;
   }
 
-  private render(): void {
+  private render(animateUnits = true): void {
     const { grid } = this.state;
-    this.layout = layoutFor(
-      grid.width,
-      grid.height,
-      FIELD_AREA.width,
-      FIELD_AREA.height,
-      FIELD_AREA.x,
-      FIELD_AREA.y,
-    );
+    this.isoLayout = isoLayoutFor(grid.width, grid.height, ISO_FIELD_AREA);
+    this.roomBackdrop.alignToLayout(this.isoLayout);
     this.renderTiles();
     this.renderDecor();
-    this.renderUnits();
+    this.renderUnits(animateUnits);
     this.applyMarks();
   }
 
   /**
-   * Декоративный шанырак у камина: только отрисовка, на логику хода не влияет.
+   * Декоративный шанырак у камина (пасхалка из main): только отрисовка в изометрии.
    * Клетка (0,0) — снег на уровнях 3 и 5, без препятствий.
    */
   private renderDecor(): void {
@@ -517,12 +790,19 @@ export class GameScene extends Phaser.Scene {
       this.shanyrakDecor = null;
       return;
     }
-    const c = tileCenter({ x: 0, y: 0 }, this.layout);
-    const size = this.layout.tileSize;
+    const c = tileToScreen({ x: 0, y: 0 }, this.isoLayout);
     if (!this.shanyrakDecor || !this.shanyrakDecor.scene) {
-      this.shanyrakDecor = this.add.image(c.x, c.y, createShanyrakTexture(this)).setDepth(1);
+      this.shanyrakDecor = this.add
+        .image(c.x, c.y, createShanyrakTexture(this))
+        .setDepth(isoDepth({ x: 0, y: 0 }, 2))
+        .setAlpha(0.92);
+      this.tileLayer.add(this.shanyrakDecor);
     }
-    this.shanyrakDecor.setPosition(c.x, c.y).setDisplaySize(size, size);
+    this.shanyrakDecor
+      .setPosition(c.x, c.y)
+      .setDisplaySize(this.isoLayout.tileWidth * 0.56, this.isoLayout.tileHeight * 0.56)
+      .setDepth(isoDepth({ x: 0, y: 0 }, 2));
+    this.tileLayer.sort('depth');
   }
 
   private renderTiles(): void {
@@ -534,30 +814,31 @@ export class GameScene extends Phaser.Scene {
       for (let y = 0; y < grid.height; y++) {
         for (let x = 0; x < grid.width; x++) {
           this.tileViews.push(
-            new TileView(this, this.tileLayer, this.markLayer, this.layout, { x, y }, grid.get(x, y)),
+            new TileView(this, this.tileLayer, this.markLayer, this.isoLayout, { x, y }, grid.get(x, y)),
           );
         }
       }
+      this.tileLayer.sort('depth');
       return;
     }
     this.tileViews.forEach((view, i) => {
       const x = i % grid.width;
       const y = Math.floor(i / grid.width);
-      view.setLayout(this.layout);
+      view.setLayout(this.isoLayout);
       view.setTile(grid.get(x, y));
     });
   }
 
-  private renderUnits(): void {
-    this.unitLayer.removeAll(true);
+  private renderUnits(animateMove: boolean): void {
     const nutcracker = this.state.units.find((u) => u.kind === 'nutcracker');
 
     if (nutcracker) {
       if (!this.nutcrackerView) {
         this.nutcrackerView = new NutcrackerView(this, {
-          // layout читается при каждом вызове, не кешируется
-          tileToWorld: (p) => tileCenter(p, this.layout),
+          tileToWorld: (p) => tileToScreen(p, this.isoLayout),
+          spriteHeight: () => Math.max(76, this.isoLayout.tileHeight * 2.1),
         });
+        this.unitLayer.add(this.nutcrackerView.getGameObject());
       }
       this.nutcrackerView.setPosition(nutcracker.pos);
     } else if (this.nutcrackerView) {
@@ -565,37 +846,30 @@ export class GameScene extends Phaser.Scene {
       this.nutcrackerView = null;
     }
 
+    const activeIds = new Set<string>();
     for (const unit of this.state.units) {
       if (unit.kind === 'nutcracker') continue;
-      this.unitLayer.add(this.makeUnitObject(unit));
+      activeIds.add(unit.id);
+      const existing = this.unitViews.get(unit.id);
+      if (existing) {
+        existing.sync(unit, this.isoLayout, animateMove);
+      } else {
+        const view = new UnitView(this, unit, this.isoLayout, animateMove);
+        this.unitViews.set(unit.id, view);
+        this.unitLayer.add(view.getGameObject());
+      }
     }
-  }
 
-  private makeUnitObject(unit: Unit): Phaser.GameObjects.Container {
-    const c = tileCenter(unit.pos, this.layout);
-    const r = this.layout.tileSize * 0.32;
-    const body: Phaser.GameObjects.GameObject = unit.kind === 'minerMouse'
-      ? this.add.image(0, 0, createMinerMouseTexture(this)).setDisplaySize(r * 2, r * 2)
-      : this.add.circle(0, 0, r, UNIT_COLORS[unit.kind]).setStrokeStyle(2, 0x0b1626);
-    const extra = unit.kind === 'snowball' && unit.size ? ` ${unit.size}` : ` ${unit.hp}`;
-    const label = this.add
-      .text(0, 0, t(UNIT_LABELS[unit.kind]) + extra, {
-        fontSize: '14px',
-        color: unit.kind === 'snowman' || unit.kind === 'snowball' ? '#0b1626' : '#ffffff',
-        fontFamily: 'sans-serif',
-      })
-      .setOrigin(0.5);
-    const parts: Phaser.GameObjects.GameObject[] = [body, label];
-    if (unit.stunned > 0) {
-      parts.push(
-        this.add
-          .text(r, -r, t('unit.stunned'), { fontSize: '16px', color: '#0b1626', fontFamily: 'sans-serif' })
-          .setOrigin(0.5),
-      );
+    for (const [id, view] of this.unitViews.entries()) {
+      if (!activeIds.has(id)) {
+        this.unitViews.delete(id);
+        if (animateMove) view.playDeath();
+        else view.destroy();
+      }
     }
-    const container = this.add.container(c.x, c.y, parts);
-    container.setAlpha(unit.stunned > 0 ? 0.5 : 1);
-    return container;
+
+    // Сортировка глубины по x + y, чтобы передние спрайты перекрывали задние
+    this.unitLayer.sort('depth');
   }
 
   private applyMarks(): void {
@@ -609,8 +883,11 @@ export class GameScene extends Phaser.Scene {
 
   private playEvents(events: readonly GameEvent[]): void {
     const sounds: Partial<Record<GameEvent['type'], SfxKey>> = {
-      hit: SFX_KEYS.snowballHit, melt: SFX_KEYS.snowdriftMelt,
-      heartLost: SFX_KEYS.treeDamage, stunned: SFX_KEYS.stun, summon: SFX_KEYS.mouseSummon,
+      hit: SFX_KEYS.snowballHit,
+      melt: SFX_KEYS.snowdriftMelt,
+      heartLost: SFX_KEYS.treeDamage,
+      stunned: SFX_KEYS.stun,
+      summon: SFX_KEYS.mouseSummon,
     };
     for (const event of events) {
       const key = sounds[event.type];

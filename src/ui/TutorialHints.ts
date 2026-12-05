@@ -68,20 +68,20 @@ export class TutorialHints {
     this.active = config.levelId === '1';
     this.highlight = scene.add.graphics().setScrollFactor(0).setDepth(tutorialDepth);
     this.frame = scene.add.graphics().setScrollFactor(0).setDepth(tutorialDepth + 1);
-    const width = 340;
-    const x = 20;
-    const y = 110;
-    const height = 170;
+    const width = 300;
+    const x = 960;
+    const y = 345;
+    const height = 148;
     this.frame.fillStyle(panel.fill, 0.95).fillRoundedRect(x, y, width, height, panel.radius);
     this.frame.lineStyle(panel.borderWidth, panel.border).strokeRoundedRect(x, y, width, height, panel.radius);
     this.label = scene.add.text(x + width / 2, y + height / 2, '', {
       fontFamily: typography.bodyFontFamily,
-      fontSize: `${typography.sizes.body}px`, color: typography.color,
-      align: 'center', wordWrap: { width: width - 2 * spacing.lg },
+      fontSize: '19px', color: typography.color,
+      align: 'center', wordWrap: { width: width - 2 * spacing.md },
     }).setOrigin(0.5).setScrollFactor(0).setDepth(tutorialDepth + 2);
     this.next = new Button(scene, {
-      x: x + width / 2, y: y + height + spacing.md + button.height / 2,
-      width: button.compactWidth, text: '', enabled: false,
+      x: x + width / 2, y: y + height + 12 + 26,
+      width: 170, height: 52, text: '', enabled: false,
       onClick: () => this.finish(),
     }).setScrollFactor(0).setDepth(tutorialDepth + 3);
     this.next.on('pointerdown', this.stopPointer);
