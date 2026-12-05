@@ -19,5 +19,11 @@
   "defeat": "Defeat",
   "score": "Score",
   "record": "Best Score",
-  "playAgain": "Play Again"
+  "playAgain": "Play Again",
+  "hud.hearts": "Tree",
+  "hud.snow": "Snow",
+  "hud.level": "Level",
+  "hud.turn": "Turn",
+  "hud.score": "Score",
+  "hud.king": "Mouse King"
 }
