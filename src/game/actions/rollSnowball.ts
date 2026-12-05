@@ -1,4 +1,4 @@
-// Катать ком (задача C3). Ком катится по прямой, сбивает первую мышь на пути.
+// Катить снежок (задача C3). Снежок катится по прямой, сбивает первую мышь на пути.
 
 import balance from '../../data/balance.json';
 import type { Dir } from '../Grid';
@@ -14,7 +14,7 @@ export function rollSnowball(state: GameState, dir: Dir): ActionResult {
   const nut = getNutcracker(state);
   if (!nut) return fail('на поле нет Щелкунчика');
 
-  // line() останавливается перед сугробом или ёлкой, поэтому ком не пролетает сквозь них.
+  // line() останавливается перед сугробом или ёлкой, поэтому снежок не пролетает сквозь них.
   const path = state.grid.line(nut.pos, dir, state.grid.width + state.grid.height);
 
   const events: GameEvent[] = [];
@@ -32,7 +32,7 @@ export function rollSnowball(state: GameState, dir: Dir): ActionResult {
         ? units.filter((u) => u.id !== target.id)
         : units.map((u) => (u.id === target.id ? { ...u, hp } : u));
     events.push({ type: 'hit', unitId: target.id, damage });
-    break; // ком останавливается на первой мыши
+    break; // снежок останавливается на первой мыши
   }
 
   return {
