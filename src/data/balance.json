@@ -5,7 +5,7 @@
     "rollSnowball": { "cost": 1 },
     "buildSnowdrift": { "cost": 2, "meltTurns": 2 },
     "pushToIce": { "cost": 0, "perTurn": 1, "stunTurns": 1 },
-    "placeSnowman": { "cost": 3, "maxPerLevel": 2, "range": 3 }
+    "placeSnowman": { "cost": 3, "maxPerLevel": 2, "range": 3, "damage": 1 }
   },
   "mice": {
     "normal": { "hp": 1, "stepsPerTurn": 1 },

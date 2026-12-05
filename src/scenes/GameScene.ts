@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
-import { Grid } from '../game/Grid';
-import type { GameState, Pos, Tile, Unit, UnitKind } from '../game/types';
+import balance from '../data/balance.json';
+import { getLevelDef } from '../game/LevelLoader';
+import { applyTurn, openLevel, startRun, type LevelSession, type RunState } from '../game/RunState';
+import { endTurn, type TurnResult } from '../game/TurnManager';
+import { hasPendingWaves } from '../game/waves';
+import type { GameEvent, GameState, Pos, Unit, UnitKind } from '../game/types';
 import { NutcrackerView } from '../ui/NutcrackerView';
 import { TileView } from '../ui/TileView';
 import { FIELD_AREA, layoutFor, tileAt, tileCenter, type Layout } from '../ui/layout';
@@ -34,38 +38,13 @@ function samePos(a: Pos, b: Pos): boolean {
   return a.x === b.x && a.y === b.y;
 }
 
-/** Временное стартовое состояние, пока уровни не загружаются из levels.json. */
-function makeFallbackState(): GameState {
-  const plain: Tile = { kind: 'snow', snowdrift: null };
-  const grid = Grid.create(6, 6, () => plain)
-    .set(3, 2, { kind: 'ice', snowdrift: null })
-    .set(3, 4, { kind: 'ice', snowdrift: null })
-    .set(5, 2, { kind: 'nora', snowdrift: null })
-    .set(0, 2, { kind: 'tree', snowdrift: null });
-  return {
-    levelId: 'dev',
-    turn: 1,
-    snow: 4,
-    hearts: 4,
-    units: [
-      { id: 'nutcracker', kind: 'nutcracker', pos: { x: 1, y: 1 }, hp: 1, stunned: 0 },
-      { id: 'mouse-1', kind: 'mouse', pos: { x: 4, y: 2 }, hp: 1, stunned: 0 },
-    ],
-    grid,
-    actionsUsedThisTurn: false,
-    pushUsedThisTurn: false,
-    score: 0,
-    status: 'playing',
-  };
-}
-
 /**
- * Игровая сцена: показывает GameState, принимает выбор клеток и подсвечивает цели.
- * Игровых правил здесь нет, state не мутируется. События (this.events):
- * 'tileSelected' (Pos) и 'tileDeselected'.
+ * Игровая сцена: показывает текущий уровень, принимает выбор клеток и подсвечивает цели.
+ * Правил здесь нет: ход считает TurnManager, исход и переходы — RunState.
+ * События (this.events): 'tileSelected' (Pos), 'tileDeselected'.
  */
 export class GameScene extends Phaser.Scene {
-  private state!: GameState;
+  private session!: LevelSession;
   private layout!: Layout;
   private tileViews: TileView[] = [];
   private tileLayer!: Phaser.GameObjects.Container;
@@ -80,15 +59,18 @@ export class GameScene extends Phaser.Scene {
     super({ key: 'GameScene' });
   }
 
-  /** Принимает начальное состояние; без него берётся временное тестовое. */
-  init(data?: { state?: GameState }): void {
-    // TODO C5: заменить на загрузку через LevelLoader
-    this.state = data?.state ?? makeFallbackState();
-    this.tileViews = [];
-    this.nutcrackerView = null;
+  /**
+   * Запуск уровня. По умолчанию — текущий уровень забега (run) или новый забег.
+   * state задаёт готовое состояние уровня (для тестов и отладки), волны тогда не спавнятся.
+   */
+  init(data?: { state?: GameState; run?: RunState }): void {
+    const session = openLevel(data?.run ?? startRun());
+    this.session = data?.state ? { ...session, state: data.state, turnBase: data.state } : session;
     this.selected = null;
     this.targets = [];
     this.inputEnabled = true;
+    this.tileViews = [];
+    this.nutcrackerView = null;
   }
 
   create(): void {
@@ -102,13 +84,17 @@ export class GameScene extends Phaser.Scene {
     this.render();
   }
 
+  private get state(): GameState {
+    return this.session.state;
+  }
+
   /**
-   * Перерисовывает поле и юнитов по новому состоянию без пересоздания сцены.
-   * Выделение снимается (с 'tileDeselected'), если выбранная клетка вышла за поле.
+   * Заменяет состояние уровня и перерисовывает поле без пересоздания сцены.
+   * Выделение снимается (с 'tileDeselected'), если клетка вышла за поле.
    * Переданный state не изменяется.
    */
   setState(state: GameState): void {
-    this.state = state;
+    this.session = { ...this.session, state };
     if (this.selected && !state.grid.inBounds(this.selected.x, this.selected.y)) {
       this.clearSelection();
     }
@@ -140,6 +126,50 @@ export class GameScene extends Phaser.Scene {
   setTargetHighlights(tiles: Pos[]): void {
     this.targets = tiles.map((p) => ({ ...p }));
     this.applyMarks();
+  }
+
+  /**
+   * Конец хода: TurnManager с уроном снеговика из balance и флагом ожидаемых волн,
+   * затем resolveTurn. Кнопки здесь нет (её добавляет B3).
+   */
+  finishTurn(actionEvents: GameEvent[] = []): void {
+    if (this.session.run.status !== 'running') return;
+    const result = endTurn(this.state, {
+      snowmanDamage: balance.actions.placeSnowman.damage,
+      hasPendingWaves: hasPendingWaves(this.state, this.session.def, this.session.carry),
+    });
+    this.resolveTurn(result, actionEvents);
+  }
+
+  /**
+   * Обрабатывает итог хода: счётчики забега, спавн волн, переход на следующий уровень
+   * или экран результата. actionEvents — события действий игрока за ход.
+   */
+  resolveTurn(result: TurnResult, actionEvents: GameEvent[] = []): void {
+    if (this.session.run.status !== 'running') return;
+    const applied = applyTurn(this.session, result, actionEvents);
+
+    if (applied.outcome === 'playing') {
+      this.setState(applied.session.state);
+      return;
+    }
+
+    if (applied.outcome === 'advance') {
+      const next = applied.session.run;
+      this.scene.restart({
+        run: next,
+        storyAfter: this.session.def.storyAfter,
+        storyBefore: getLevelDef(next.levelIndex).storyBefore,
+      });
+      return;
+    }
+
+    this.session = applied.session;
+    this.scene.start('ResultScene', {
+      run: applied.session.run,
+      won: applied.session.run.status === 'won',
+      storyAfter: this.session.def.storyAfter,
+    });
   }
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
@@ -194,7 +224,6 @@ export class GameScene extends Phaser.Scene {
       }
       return;
     }
-    // Размер поля тот же: обновляем существующие клетки.
     this.tileViews.forEach((view, i) => {
       const x = i % grid.width;
       const y = Math.floor(i / grid.width);

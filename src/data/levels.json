@@ -65,7 +65,8 @@
       { "turn": 5, "type": "mouse", "spawn": { "x": 5, "y": 0 } }
     ],
     "storyBefore": null,
-    "storyAfter": "story.between.3"
+    "storyAfter": "story.between.3",
+    "minHeartsToWin": 2
   },
   {
     "id": 4,
