@@ -202,3 +202,65 @@ describe('полный забег L1→L5', () => {
     expect(onFinished).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('очки при поражении (решение лида: пройденные уровни сохраняются)', () => {
+  const full = (hearts = 4, snow = 8) => stateWith({ hearts, snow });
+
+  it('поражение на уровне 3 после побед на 1 и 2: score = сумма уровней 1 и 2, не 0', () => {
+    let run = startRun('lose3');
+    run = finishLevel(run, full(4, 8), 'won');
+    run = finishLevel(run, full(4, 8), 'won');
+    expect(run.levelIndex).toBe(ids[2]);
+    const expected = run.score;
+    expect(expected).toBeGreaterThan(0);
+
+    const lost = finishLevel(run, full(0, 0), 'lost');
+    expect(lost.status).toBe('lost');
+    expect(lost.score).toBe(expected);
+    expect(lost.score).toBe(
+      calculateScore({ hearts: 4, snowLeft: 8, miceKilled: 0, iceStuns: 0 }) * 2,
+    );
+  });
+
+  it('поражение на уровне 1: score = 0', () => {
+    const lost = finishLevel(startRun('lose1'), full(0, 0), 'lost');
+    expect(lost.score).toBe(0);
+    expect(lost.status).toBe('lost');
+  });
+
+  it('очки проигранного уровня не начисляются, даже при счётчиках', () => {
+    const run = { ...startRun('lvl'), counters: { miceKilled: 5, iceStuns: 5 } };
+    const lost = finishLevel(run, full(4, 8), 'lost');
+    expect(lost.score).toBe(0);
+  });
+
+  it('onRunFinished при поражении вызван один раз и получает итоговый score', () => {
+    let run = finishLevel(startRun('hook-lose'), full(4, 8), 'won');
+    const onFinished = vi.fn();
+    const lost = finishLevel(run, full(0, 0), 'lost', onFinished);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(onFinished.mock.calls[0]![0]).toEqual(lost);
+    expect(onFinished.mock.calls[0]![0].score).toBe(run.score);
+  });
+
+  it('onRunFinished при победе вызван один раз и получает score всех пяти уровней', () => {
+    let run = startRun('hook-win');
+    const onFinished = vi.fn();
+    for (const id of ids) {
+      run = finishLevel(run, full(4, 8), 'won', id === LAST ? onFinished : () => {});
+    }
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    const total = calculateScore({ hearts: 4, snowLeft: 8, miceKilled: 0, iceStuns: 0 }) * ids.length;
+    expect(run.score).toBe(total);
+    expect(onFinished.mock.calls[0]![0].score).toBe(total);
+  });
+
+  it('победа на 5 уровнях: score = сумма всех пяти', () => {
+    let run = startRun('sum5');
+    for (const _ of ids) run = finishLevel(run, full(3, 6), 'won');
+    expect(run.status).toBe('won');
+    expect(run.score).toBe(
+      ids.length * calculateScore({ hearts: 3, snowLeft: 6, miceKilled: 0, iceStuns: 0 }),
+    );
+  });
+});
