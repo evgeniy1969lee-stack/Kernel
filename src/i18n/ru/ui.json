@@ -27,5 +27,12 @@
   "hud.score": "Очки",
   "hud.king": "Мышиный Король",
   "rotatePhone": "Поверните телефон",
-  "rotatePhoneHint": "Игра открывается в альбомной ориентации."
+  "rotatePhoneHint": "Игра открывается в альбомной ориентации.",
+  "actions.rollSnowball": "Катать ком",
+  "actions.buildSnowdrift": "Построить сугроб",
+  "actions.pushToIce": "Толкнуть на лёд",
+  "actions.placeSnowman": "Снеговик",
+  "actions.snow": "Снег",
+  "actions.used": "Использовано",
+  "actions.snowmanCount": "Снеговики"
 }
