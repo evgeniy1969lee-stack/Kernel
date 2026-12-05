@@ -34,5 +34,11 @@
   "actions.placeSnowman": "Снеговик",
   "actions.snow": "Снег",
   "actions.used": "Использовано",
-  "actions.snowmanCount": "Снеговики"
+  "actions.snowmanCount": "Снеговики",
+  "tutorial.selectAction": "Выбери действие.",
+  "tutorial.pushToIce": "Толкни мышь на лёд — она поскользнётся.",
+  "tutorial.selectSnowball": "Выбери «Катать ком».",
+  "tutorial.hitMouse": "Кинь ком в мышь.",
+  "tutorial.complete": "Обучение завершено!",
+  "tutorial.next": "Дальше"
 }
