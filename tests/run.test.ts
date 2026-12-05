@@ -1,0 +1,204 @@
+import { describe, it, expect, vi } from 'vitest';
+import { Grid } from '../src/game/Grid';
+import { LEVELS } from '../src/game/LevelLoader';
+import {
+  applyTurn,
+  countMiceKilled,
+  evaluateLevel,
+  finishLevel,
+  openLevel,
+  startRun,
+  type LevelSession,
+} from '../src/game/RunState';
+import { calculateScore } from '../src/game/score';
+import type { GameEvent, GameState } from '../src/game/types';
+
+const ids = LEVELS.map((l) => l.id);
+const LAST = ids[ids.length - 1]!;
+
+function stateWith(overrides: Partial<GameState>): GameState {
+  return {
+    levelId: '1',
+    turn: 3,
+    snow: 2,
+    hearts: 4,
+    units: [],
+    grid: Grid.create(3, 3, () => ({ kind: 'path', snowdrift: null })),
+    actionsUsedThisTurn: false,
+    pushUsedThisTurn: false,
+    score: 0,
+    status: 'playing',
+    ...overrides,
+  };
+}
+
+describe('startRun', () => {
+  it('начинается с первого уровня и нулевых очков', () => {
+    const run = startRun('r1');
+    expect(run.levelIndex).toBe(ids[0]);
+    expect(run.levelsTotal).toBe(LEVELS.length);
+    expect(run.score).toBe(0);
+    expect(run.status).toBe('running');
+    expect(run.runId).toBe('r1');
+  });
+
+  it('runId по умолчанию уникален', () => {
+    expect(startRun().runId).not.toBe(startRun().runId);
+  });
+});
+
+describe('finishLevel', () => {
+  it('победа на уровне 1 поднимает levelIndex до 2 и добавляет очки', () => {
+    const run = startRun('r');
+    const st = stateWith({ hearts: 3, snow: 5 });
+    const onFinished = vi.fn();
+    const next = finishLevel(run, st, 'won', onFinished);
+    expect(next.levelIndex).toBe(ids[1]);
+    expect(next.status).toBe('running');
+    expect(next.score).toBe(calculateScore({ hearts: 3, snowLeft: 5, miceKilled: 0, iceStuns: 0 }));
+    expect(onFinished).not.toHaveBeenCalled();
+  });
+
+  it('победа на последнем уровне → status won и onFinished один раз', () => {
+    const run = { ...startRun('r'), levelIndex: LAST };
+    const onFinished = vi.fn();
+    const done = finishLevel(run, stateWith({}), 'won', onFinished);
+    expect(done.status).toBe('won');
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(onFinished).toHaveBeenCalledWith(done);
+  });
+
+  it('поражение → status lost и onFinished вызван один раз', () => {
+    const run = startRun('r');
+    const onFinished = vi.fn();
+    const done = finishLevel(run, stateWith({ hearts: 0, status: 'lost' }), 'lost', onFinished);
+    expect(done.status).toBe('lost');
+    expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it('повторный вызов на завершённом забеге ничего не меняет и не вызывает хук', () => {
+    const onFinished = vi.fn();
+    const done = finishLevel(startRun('r'), stateWith({}), 'lost', onFinished);
+    const again = finishLevel(done, stateWith({}), 'won', onFinished);
+    expect(again).toBe(done);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it('проигрыш не добавляет очки', () => {
+    const done = finishLevel(startRun('r'), stateWith({ hearts: 2 }), 'lost', () => {});
+    expect(done.score).toBe(0);
+  });
+
+  it('счётчики уровня сбрасываются при переходе', () => {
+    const run = { ...startRun('r'), counters: { miceKilled: 3, iceStuns: 2 } };
+    const next = finishLevel(run, stateWith({}), 'won');
+    expect(next.counters).toEqual({ miceKilled: 0, iceStuns: 0 });
+  });
+
+  it('очки уровня считаются через calculateScore с накопленными счётчиками', () => {
+    const run = { ...startRun('r'), counters: { miceKilled: 2, iceStuns: 1 } };
+    const next = finishLevel(run, stateWith({ hearts: 4, snow: 8 }), 'won');
+    expect(next.score).toBe(calculateScore({ hearts: 4, snowLeft: 8, miceKilled: 2, iceStuns: 1 }));
+  });
+});
+
+describe('evaluateLevel: минимум сердец на уровне 3', () => {
+  const def3 = LEVELS.find((l) => l.id === 3)!;
+
+  it('уровень 3 с 2 сердцами и победой → won', () => {
+    expect(evaluateLevel(stateWith({ hearts: 2, status: 'won' }), def3)).toBe('won');
+  });
+
+  it('уровень 3 с 1 сердцем и формальной победой → lost', () => {
+    expect(evaluateLevel(stateWith({ hearts: 1, status: 'won' }), def3)).toBe('lost');
+  });
+
+  it('уровень без minHeartsToWin: победа с 1 сердцем засчитывается', () => {
+    const def1 = LEVELS.find((l) => l.id === 1)!;
+    expect(def1.minHeartsToWin).toBeUndefined();
+    expect(evaluateLevel(stateWith({ hearts: 1, status: 'won' }), def1)).toBe('won');
+  });
+
+  it('статус playing → playing, lost → lost', () => {
+    expect(evaluateLevel(stateWith({}), def3)).toBe('playing');
+    expect(evaluateLevel(stateWith({ status: 'lost' }), def3)).toBe('lost');
+  });
+});
+
+describe('счётчики очков из событий', () => {
+  const base = stateWith({
+    units: [
+      { id: 'm1', kind: 'mouse', pos: { x: 0, y: 0 }, hp: 1, stunned: 0 },
+      { id: 'c1', kind: 'candleMouse', pos: { x: 1, y: 0 }, hp: 2, stunned: 0 },
+      { id: 'k', kind: 'mouseKing', pos: { x: 2, y: 2 }, hp: 5, stunned: 0 },
+    ],
+  });
+
+  it('мышь с hp 1 и hit → убита', () => {
+    const ev: GameEvent[] = [{ type: 'hit', unitId: 'm1', damage: 1 }];
+    expect(countMiceKilled(base, ev)).toBe(1);
+  });
+
+  it('мышь с hp 2 и одним ударом 1 → не убита, два удара (в сумме) → убита', () => {
+    expect(countMiceKilled(base, [{ type: 'hit', unitId: 'c1', damage: 1 }])).toBe(0);
+    expect(
+      countMiceKilled(base, [
+        { type: 'hit', unitId: 'c1', damage: 1 },
+        { type: 'hit', unitId: 'c1', damage: 1 },
+      ]),
+    ).toBe(1);
+  });
+
+  it('король не считается убитой мышью', () => {
+    expect(countMiceKilled(base, [{ type: 'hit', unitId: 'k', damage: 5 }])).toBe(0);
+  });
+
+  it('мышь, которой нет на начало хода, не считается', () => {
+    expect(countMiceKilled(base, [{ type: 'hit', unitId: 'ghost', damage: 9 }])).toBe(0);
+  });
+});
+
+describe('applyTurn', () => {
+  it('поражение → finished, onFinished вызван один раз', () => {
+    const session: LevelSession = openLevel(startRun('r'));
+    const onFinished = vi.fn();
+    const lost = stateWith({ hearts: 0, status: 'lost' });
+    const r = applyTurn(session, { state: lost, events: [{ type: 'lose' }] }, [], onFinished);
+    expect(r.outcome).toBe('finished');
+    expect(r.session.run.status).toBe('lost');
+    expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it('уровень 3 с 1 сердцем и формальной победой → finished lost (не advance)', () => {
+    const run = { ...startRun('r'), levelIndex: 3 };
+    const session = openLevel(run);
+    const won = stateWith({ hearts: 1, status: 'won' });
+    const r = applyTurn(session, { state: won, events: [{ type: 'win' }] }, [], () => {});
+    expect(r.session.run.status).toBe('lost');
+    expect(r.outcome).toBe('finished');
+  });
+
+  it('продолжающийся ход → playing, спавн следующего хода', () => {
+    const session = openLevel({ ...startRun('r'), levelIndex: 1 });
+    const cont = { ...session.state, turn: 2 };
+    const r = applyTurn(session, { state: cont, events: [] });
+    expect(r.outcome).toBe('playing');
+    // На уровне 1 волны только на ходу 1, поэтому после хода 2 юнитов не прибавилось.
+    expect(r.session.state.units).toHaveLength(session.state.units.length);
+  });
+});
+
+describe('полный забег L1→L5', () => {
+  it('startRun → уровни по порядку → won, onFinished один раз (через finishLevel)', () => {
+    const onFinished = vi.fn();
+    let run = startRun('full');
+    for (const id of ids) {
+      expect(run.levelIndex).toBe(id);
+      const st = stateWith({ hearts: 4, snow: 8 });
+      run = finishLevel(run, st, 'won', onFinished);
+    }
+    expect(run.status).toBe('won');
+    expect(run.score).toBeGreaterThan(0);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+});
