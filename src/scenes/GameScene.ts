@@ -5,7 +5,8 @@ import { musicForLevel, SFX_KEYS, type SfxKey } from '../audio/keys';
 import { buildSnowdrift, placeSnowman, pushToIce, rollSnowball, type ActionResult } from '../game/actions';
 import type { Dir } from '../game/Grid';
 import { getLevelDef } from '../game/LevelLoader';
-import { applyTurn, openLevel, startRun, type LevelSession, type RunState } from '../game/RunState';
+import { applyTurn, onRunFinished, openLevel, startRun, type LevelSession, type RunState } from '../game/RunState';
+import { addRecord } from '../storage/records';
 import { endTurn, type TurnResult } from '../game/TurnManager';
 import { hasPendingWaves } from '../game/waves';
 import type { ActionKind, GameEvent, GameState, Pos, Unit, UnitKind } from '../game/types';
@@ -379,10 +380,17 @@ export class GameScene extends Phaser.Scene {
     this.session = applied.session;
     audioManager.playSfx(applied.session.run.status === 'won' ? SFX_KEYS.victory : SFX_KEYS.defeat);
     audioManager.stopMusic();
+    // Рекорд пишется здесь ровно один раз: onRunFinished защищён флагом finished.
+    const finish = onRunFinished(applied.session.run, addRecord);
+    if (finish.status === null) {
+      this.scene.start('MenuScene');
+      return;
+    }
     this.scene.start('ResultScene', {
-      run: applied.session.run,
-      won: applied.session.run.status === 'won',
-      storyAfter: this.session.def.storyAfter,
+      status: finish.status,
+      score: finish.score,
+      record: finish.record,
+      recordsResult: finish.recordsResult,
     });
   }
 
