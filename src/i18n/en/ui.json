@@ -67,5 +67,6 @@
   "hint.level.4": "Miner mice move 2 cells per turn and also take two hits. Don’t build snowdrifts near the warm tiles.",
   "hint.level.5": "The Mouse King takes 5 hits. If you stun him on ice, a snowball deals double damage.",
   "hint.show": "Hint",
-  "hint.hide": "Hide"
+  "hint.hide": "Hide",
+  "easter.result": "The snow melted, but the tree stood tall"
 }

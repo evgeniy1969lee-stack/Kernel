@@ -7,6 +7,7 @@ import type { AddRecordResult, RecordEntry } from '../storage/records';
 import { Button } from '../ui/Button';
 import { RecordsTable } from '../ui/RecordsTable';
 import { colors, layout, panel, typography } from '../ui/theme';
+import { cssColor } from '../ui/easter/minerMouse';
 
 export interface ResultSceneData {
   status: 'won' | 'lost';
@@ -74,6 +75,7 @@ export class ResultScene extends Phaser.Scene {
     const score = makeText(320, 240, typography.sizes.heading, typography.color);
     const record = makeText(320, 305, typography.sizes.body, typography.mutedColor);
     const notice = makeText(320, 365, typography.sizes.body, typography.color);
+    const easter = makeText(320, 430, typography.sizes.body, cssColor(colors.accent));
     if (data.recordsResult?.available !== false) new RecordsTable(this, 620, 190, records);
     let starting = false;
     const replay = new Button(this, { x: 460, y: 585, text: '', onClick: () => {
@@ -91,6 +93,7 @@ export class ResultScene extends Phaser.Scene {
       fit(score, `${t('score')}: ${data.score}`, 510);
       fit(record, best === undefined ? '' : `${t('record')}: ${best}`, 510);
       fit(notice, noticeKey ? t(noticeKey) : '', 510);
+      fit(easter, data.status === 'won' ? t('easter.result') : '', 510);
       replay.setText(t('playAgain'));
       menu.setText(t('mainMenu'));
     };
