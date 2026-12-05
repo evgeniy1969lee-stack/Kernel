@@ -25,5 +25,7 @@
   "hud.level": "Level",
   "hud.turn": "Turn",
   "hud.score": "Score",
-  "hud.king": "Mouse King"
+  "hud.king": "Mouse King",
+  "rotatePhone": "Turn your phone",
+  "rotatePhoneHint": "The game plays in landscape orientation."
 }
