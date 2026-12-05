@@ -16,7 +16,6 @@ const depth = 900;
 const x = 20;
 const y = 110;
 const width = 340;
-const height = 150;
 
 export class LevelHint {
   private readonly frame: Phaser.GameObjects.Graphics;
@@ -38,7 +37,7 @@ export class LevelHint {
     }).setScrollFactor(0).setDepth(depth + 1);
     this.toggle = new Button(scene, {
       x: x + width / 2,
-      y: y + height + spacing.md + button.height / 2,
+      y: y + button.height / 2,
       width: button.compactWidth,
       text: '',
       onClick: () => {
@@ -70,12 +69,17 @@ export class LevelHint {
   private refresh(): void {
     if (this.destroyed) return;
     this.frame.clear();
-    if (this.expanded && this.key) {
-      this.frame.fillStyle(panel.fill, 0.95).fillRoundedRect(x, y, width, height, panel.radius);
-      this.frame.lineStyle(panel.borderWidth, panel.border).strokeRoundedRect(x, y, width, height, panel.radius);
+    const visible = this.expanded && !!this.key;
+    this.label.setVisible(visible).setText(this.key ? t(this.key) : '');
+    // Рамка растёт под фактическую высоту текста, поэтому работает при любом языке и ширине.
+    const boxHeight = visible ? this.label.height + 2 * spacing.lg : 0;
+    if (visible) {
+      this.frame.fillStyle(panel.fill, 0.95).fillRoundedRect(x, y, width, boxHeight, panel.radius);
+      this.frame.lineStyle(panel.borderWidth, panel.border).strokeRoundedRect(x, y, width, boxHeight, panel.radius);
     }
-    this.label.setVisible(this.expanded && !!this.key).setText(this.key ? t(this.key) : '');
-    this.toggle.setVisible(!!this.key).setText(t(this.expanded ? 'hint.hide' : 'hint.show'));
+    this.toggle.setPosition(x + width / 2, y + boxHeight + spacing.md + button.height / 2)
+      .setVisible(!!this.key)
+      .setText(t(this.expanded ? 'hint.hide' : 'hint.show'));
   }
 
   private stopPointer(_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData): void {
