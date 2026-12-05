@@ -40,5 +40,13 @@
   "tutorial.selectSnowball": "Choose “Roll Snowball”.",
   "tutorial.hitMouse": "Roll the snowball at the mouse.",
   "tutorial.complete": "Tutorial complete!",
-  "tutorial.next": "Next"
+  "tutorial.next": "Next",
+  "records.place": "Place",
+  "records.name": "Name",
+  "records.score": "Score",
+  "records.empty": "No records yet",
+  "records.defaultName": "Nutcracker",
+  "records.qualified": "You made the top 5!",
+  "records.notQualified": "You did not make the top 5.",
+  "records.unavailable": "Records are unavailable."
 }

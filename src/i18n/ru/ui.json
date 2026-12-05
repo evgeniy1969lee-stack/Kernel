@@ -40,5 +40,13 @@
   "tutorial.selectSnowball": "Выбери «Катать ком».",
   "tutorial.hitMouse": "Кинь ком в мышь.",
   "tutorial.complete": "Обучение завершено!",
-  "tutorial.next": "Дальше"
+  "tutorial.next": "Дальше",
+  "records.place": "Место",
+  "records.name": "Имя",
+  "records.score": "Очки",
+  "records.empty": "Пока нет рекордов",
+  "records.defaultName": "Щелкунчик",
+  "records.qualified": "Вы попали в топ-5!",
+  "records.notQualified": "Вы не попали в топ-5.",
+  "records.unavailable": "Рекорды недоступны."
 }
