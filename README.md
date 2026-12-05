@@ -98,3 +98,15 @@ npm run preview  # локальный предпросмотр собранно�
 | `public/audio/sfx/defeat.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
 | `public/audio/sfx/ui_click.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
 | `public/audio/sfx/stun.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+
+## Пасхалки и источники
+
+Пасхалки — необязательные визуальные детали, которые не влияют на логику игры.
+
+| Файл / модуль | Автор | Лицензия | Ссылка |
+| :--- | :--- | :--- | :--- |
+| `src/ui/easter/minerMouse.ts` — мышь-шахтёр (шахтёрская лампа поверх базовой мыши) | Команда проекта Kernel (оригинал) | Оригинал команды | Репозиторий проекта |
+| `src/ui/easter/shanyrakTile.ts` — узор «шанырак» (процедурная плитка) | Команда проекта Kernel (оригинал) | Оригинал команды | Репозиторий проекта |
+| `public/assets/easter/miner_mouse.png` — базовая мышь (если файл добавлен) | Kenney (kenney.nl) | CC0 | https://kenney.nl/assets/micro-roguelike |
+
+Базовая мышь берётся из CC0-набора Kenney (Micro Roguelike, https://kenney.nl/assets/micro-roguelike). Если файла `public/assets/easter/miner_mouse.png` нет, `createMinerMouseTexture` рисует простую процедурную мышь.
