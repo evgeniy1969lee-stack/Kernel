@@ -11,6 +11,8 @@ export interface ButtonConfig {
   width?: number;
   height?: number;
   enabled?: boolean;
+  /** Смещение центра подписи по X (например, если слева в кнопке есть иконка). */
+  textOffsetX?: number;
 }
 
 type ButtonState = keyof typeof theme.states;
@@ -19,6 +21,7 @@ export class Button extends Phaser.GameObjects.Container {
   private readonly background: Phaser.GameObjects.Graphics;
   private readonly label: Phaser.GameObjects.Text;
   private readonly onClick: () => void;
+  private readonly textOffsetX: number;
   private enabled = true;
   private hovered = false;
   private pressedPointer: number | null = null;
@@ -29,8 +32,9 @@ export class Button extends Phaser.GameObjects.Container {
     const width = config.width ?? theme.width;
     const height = config.height ?? theme.height;
     this.onClick = config.onClick;
+    this.textOffsetX = config.textOffsetX ?? 0;
     this.background = scene.add.graphics();
-    this.label = scene.add.text(0, 0, config.text, {
+    this.label = scene.add.text(this.textOffsetX, 0, config.text, {
       fontFamily: typography.bodyFontFamily,
       fontSize: `${typography.sizes.button}px`,
       color: typography.color,
@@ -122,7 +126,8 @@ export class Button extends Phaser.GameObjects.Container {
 
   private fitText(): void {
     this.label.setScale(1);
-    const maxWidth = Math.max(1, this.width - spacing.md * 2);
+    const leftPad = this.textOffsetX > 0 ? this.textOffsetX * 2 : spacing.md;
+    const maxWidth = Math.max(1, this.width - leftPad - spacing.md);
     const maxHeight = Math.max(1, this.height - spacing.sm * 2);
     this.label.setScale(Math.min(1, maxWidth / this.label.width, maxHeight / this.label.height));
   }

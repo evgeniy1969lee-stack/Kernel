@@ -99,6 +99,11 @@ npm run preview  # локальный предпросмотр собранно�
 | `public/audio/sfx/defeat.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
 | `public/audio/sfx/ui_click.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
 | `public/audio/sfx/stun.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| `public/assets/bg/room_bg.png`, `menu_bg.png` | Команда проекта Kernel (генерация AI + постобработка) | CC0 / Original | Создано в рамках хакатона |
+| `public/assets/props/prop_tree.png`, `prop_fireplace.png`, `prop_snowdrift.png` | Команда проекта Kernel (генерация AI + обработка alpha) | CC0 / Original | Создано в рамках хакатона |
+| `public/assets/sprites/nutcracker.png`, `snowman.png`, `snowball.png` | Команда проекта Kernel (генерация AI + обработка alpha) | CC0 / Original | Создано в рамках хакатона |
+| `public/assets/sprites/mouse.png`, `candle_mouse.png`, `miner_mouse.png`, `mouse_king.png` | Команда проекта Kernel (генерация AI + обработка alpha) | CC0 / Original | Создано в рамках хакатона |
+| `public/assets/icons/icon_roll.png`, `icon_drift.png`, `icon_push.png`, `icon_snowman.png` | Команда проекта Kernel (композитинг из спрайтов команды) | CC0 / Original | Создано в рамках хакатона |
 
 ## Пасхалки и источники
 

@@ -12,10 +12,11 @@ const hintKeys: Record<string, TranslationKey> = {
 };
 
 // Над обучением и HUD, под модальными слоями паузы.
+// Размещён в свободном правом нижнем углу, чтобы не закрывать ёлку и камин.
 const depth = 900;
-const x = 20;
-const y = 110;
-const width = 340;
+const x = 980;
+const y = 355;
+const width = 282;
 
 export class LevelHint {
   private readonly frame: Phaser.GameObjects.Graphics;
@@ -29,16 +30,17 @@ export class LevelHint {
   constructor(private readonly scene: Phaser.Scene, levelId: string) {
     this.key = hintKeys[levelId];
     this.frame = scene.add.graphics().setScrollFactor(0).setDepth(depth);
-    this.label = scene.add.text(x + spacing.lg, y + spacing.lg, '', {
+    this.label = scene.add.text(x + spacing.md, y + spacing.md, '', {
       fontFamily: typography.bodyFontFamily,
-      fontSize: `${typography.sizes.body}px`,
+      fontSize: '16px',
       color: typography.color,
-      wordWrap: { width: width - 2 * spacing.lg },
+      wordWrap: { width: width - 2 * spacing.md },
     }).setScrollFactor(0).setDepth(depth + 1);
     this.toggle = new Button(scene, {
       x: x + width / 2,
-      y: y + button.height / 2,
-      width: button.compactWidth,
+      y: y + 22,
+      width: 150,
+      height: 44,
       text: '',
       onClick: () => {
         this.expanded = !this.expanded;
@@ -72,12 +74,12 @@ export class LevelHint {
     const visible = this.expanded && !!this.key;
     this.label.setVisible(visible).setText(this.key ? t(this.key) : '');
     // Рамка растёт под фактическую высоту текста, поэтому работает при любом языке и ширине.
-    const boxHeight = visible ? this.label.height + 2 * spacing.lg : 0;
+    const boxHeight = visible ? this.label.height + 2 * spacing.md : 0;
     if (visible) {
-      this.frame.fillStyle(panel.fill, 0.95).fillRoundedRect(x, y, width, boxHeight, panel.radius);
+      this.frame.fillStyle(panel.fill, 0.94).fillRoundedRect(x, y, width, boxHeight, panel.radius);
       this.frame.lineStyle(panel.borderWidth, panel.border).strokeRoundedRect(x, y, width, boxHeight, panel.radius);
     }
-    this.toggle.setPosition(x + width / 2, y + boxHeight + spacing.md + button.height / 2)
+    this.toggle.setPosition(x + width / 2, visible ? y + boxHeight + 10 + 22 : 534)
       .setVisible(!!this.key)
       .setText(t(this.expanded ? 'hint.hide' : 'hint.show'));
   }
