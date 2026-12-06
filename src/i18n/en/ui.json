@@ -1,4 +1,12 @@
 {
+  "controls.title": "Controls",
+  "controls.cursor": "WASD / Arrows — move the cursor between cells. The Nutcracker stays in place.",
+  "controls.action": "1–4 — select action",
+  "controls.confirm": "Enter / Space — confirm, or “Next” in the tutorial",
+  "controls.endTurn": "E — end turn",
+  "controls.pause": "Esc — pause",
+  "controls.swipe": "Select “Roll Snowball”, then swipe from the Nutcracker in the direction of the throw.",
+  "controls.tap": "Select “Push onto Ice”, then tap a valid mouse.",
   "gameTitle": "The Nutcracker: Snow Decides Everything",
   "loading": "Loading",
   "intro": "Introduction",

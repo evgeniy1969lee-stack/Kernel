@@ -21,6 +21,7 @@ import {
   isoDepth,
   isoLayoutFor,
   screenToTile,
+  tileDiamondPoints,
   tileToScreen,
   type IsoLayout,
 } from '../ui/iso';
@@ -43,6 +44,9 @@ import { UnitView } from '../ui/sprites/UnitView';
 import { TileView } from '../ui/TileView';
 import { playSnowFadeIn, transitionWithSnow } from '../ui/transitions';
 import { TutorialHints, type TutorialActionResult } from '../ui/TutorialHints';
+import { keyboardCommand, moveCursor } from '../ui/input/keyboard';
+import { finishGesture, updateGesture, type DirectionVector, type Gesture } from '../ui/input/gesture';
+import { deferTouchEndCleanup } from '../ui/input/touchEndCleanup';
 
 // Мировые слои сцены. Внутри unitLayer юниты и Щелкунчик сортируются по x + y.
 const DEPTH_TILES = 0;
@@ -72,12 +76,35 @@ export class GameScene extends Phaser.Scene {
   private unitLayer!: Phaser.GameObjects.Container;
   private nutcrackerView: NutcrackerView | null = null;
   private selected: Pos | null = null;
+  private cursor: Pos = { x: 0, y: 0 };
+  private cursorMark!: Phaser.GameObjects.Graphics;
   private targets: Pos[] = [];
   private inputEnabled = true;
   private processing = false;
   private transitioning = false;
   private action: ActionKind | null = null;
-  private pendingPointer: { id: number; pos: Pos; action: ActionKind | null } | null = null;
+  private pendingPointer: { id: number; pos: Pos; action: ActionKind | null; gesture: Gesture | null } | null = null;
+  private cancelTouchEndCleanup: (() => void) | null = null;
+  private readonly onTouchStartCapture = (event: TouchEvent): void => {
+    if (event.touches.length > 1) this.cancelPointer();
+  };
+  private readonly onTouchMoveCapture = (event: TouchEvent): void => {
+    if (event.touches.length > 1) { this.cancelPointer(); return; }
+    const gesture = this.pendingPointer?.gesture;
+    const touch = event.touches[0];
+    if (gesture && touch) updateGesture(gesture, {
+      x: this.scale.transformX(touch.pageX), y: this.scale.transformY(touch.pageY),
+    });
+  };
+  private readonly onTouchEndCapture = (): void => {
+    const pending = this.pendingPointer;
+    // Phaser must process the native release before this fallback can clear it.
+    if (pending?.gesture) {
+      this.cancelTouchEndCleanup?.();
+      this.cancelTouchEndCleanup = deferTouchEndCleanup(pending, () => this.pendingPointer, () => this.cancelPointer());
+    }
+  };
+  private readonly onTouchCancelCapture = (): void => this.cancelPointer();
   private actionEvents: GameEvent[] = [];
   private hud!: HUD;
   private actionBar!: ActionBar;
@@ -97,6 +124,27 @@ export class GameScene extends Phaser.Scene {
     if (this.paused) this.resumeGame();
     else this.openPause();
   };
+  private readonly onGameKey = (event: KeyboardEvent): void => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName))) return;
+    const command = keyboardCommand(event);
+    // Prevent scrolling for recognized game keys, including repeated confirmation keys.
+    if (command || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) {
+      if (event.cancelable) event.preventDefault();
+    }
+    if (!command || !this.inputEnabled || this.paused || this.processing || this.transitioning) return;
+    if (command.type === 'move') {
+      this.cursor = moveCursor(this.cursor, command.delta, this.state.grid.width, this.state.grid.height);
+      this.drawCursor();
+    } else if (command.type === 'confirm') {
+      this.cancelPointer();
+      if (this.tutorial?.getStep() === 'complete') this.tutorial.confirmCompletion();
+      else if (this.action) this.confirmTile(this.cursor);
+    } else {
+      this.finishTurn();
+    }
+  };
 
   constructor() {
     super({ key: 'GameScene' });
@@ -110,13 +158,14 @@ export class GameScene extends Phaser.Scene {
   init(data?: { state?: GameState; run?: RunState; inputLock?: boolean }): void {
     const session = openLevel(data?.run ?? startRun());
     this.session = data?.state ? { ...session, state: data.state, turnBase: data.state } : session;
+    this.cursor = { ...(this.state.units.find((unit) => unit.kind === 'nutcracker')?.pos ?? { x: 0, y: 0 }) };
     this.selected = null;
     this.targets = [];
     this.inputEnabled = true;
     this.processing = data?.inputLock === true;
     this.transitioning = false;
     this.action = null;
-    this.pendingPointer = null;
+    this.cancelPointer();
     this.actionEvents = [];
     this.allowedActions = null;
     this.endTurnRestricted = false;
@@ -154,13 +203,21 @@ export class GameScene extends Phaser.Scene {
     ]);
 
     this.input.on('pointerdown', this.onPointerDown, this);
+    this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('pointerupoutside', this.cancelPointer, this);
     this.input.on('gameout', this.cancelPointer, this);
     this.game.events.on(Phaser.Core.Events.BLUR, this.cancelPointer, this);
+    this.game.canvas.addEventListener('touchstart', this.onTouchStartCapture, true);
+    this.game.canvas.addEventListener('touchmove', this.onTouchMoveCapture, true);
+    this.game.canvas.addEventListener('touchend', this.onTouchEndCapture, true);
+    this.game.canvas.addEventListener('touchcancel', this.onTouchCancelCapture, true);
     this.events.once('shutdown', this.onShutdown, this);
 
     this.render(false);
+    this.cursorMark = this.add.graphics();
+    this.markLayer.add(this.cursorMark);
+    this.drawCursor();
     this.unsubscribeUnitLanguage = subscribeLanguage(() => this.renderUnits(false));
 
     // 2. UI-слои (видны только через uiCamera — никогда не зумируются и не трясутся!)
@@ -201,6 +258,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.ignore(uiObjects);
 
     this.input.keyboard?.on('keydown-ESC', this.onEscape);
+    this.input.keyboard?.on('keydown', this.onGameKey);
     this.refreshUI();
 
     // Плавный вход на уровень: снежная вспышка + наезд камеры от 0.9 до 1.0
@@ -596,19 +654,50 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
-    if (!this.inputEnabled || this.paused || this.processing || this.transitioning || this.pendingPointer) return;
+    if (this.pendingPointer) {
+      if (this.pendingPointer.id !== pointer.id) this.cancelPointer();
+      return;
+    }
+    if (!this.inputEnabled || this.paused || this.processing || this.transitioning) return;
     if (!pointer.wasTouch && pointer.button !== 0) return;
+    if (pointer.wasTouch && 'touches' in pointer.event && (pointer.event as TouchEvent).touches.length !== 1) return;
     const pos = this.pointerToTile(pointer);
     if (!pos) return;
+    const nut = this.state.units.find((unit) => unit.kind === 'nutcracker');
+    const swipeStart = pointer.wasTouch && this.action === 'rollSnowball' && !!nut && samePos(pos, nut.pos);
     if (this.action) {
       if (!this.actionAllowed(this.action)) return;
-      const result = this.tryAction(this.action, pos);
-      if (!result?.ok || !this.isTutorialTarget(this.action, pos, result)) return;
+      if (!swipeStart) {
+        const result = this.tryAction(this.action, pos);
+        if (!result?.ok || !this.isTutorialTarget(this.action, pos, result)) return;
+      }
     }
-    this.pendingPointer = { id: pointer.id, pos, action: this.action };
+    let directions: DirectionVector[] | null = null;
+    if (swipeStart) {
+      const origin = tileToScreen(pos, this.isoLayout);
+      const screenOrigin = this.cameraCtrl.worldToScreen(origin.x, origin.y);
+      const logical: Dir[] = [{ dx: 1, dy: 0 }, { dx: -1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 0, dy: -1 }];
+      directions = logical.map((direction) => {
+        const world = tileToScreen({ x: pos.x + direction.dx, y: pos.y + direction.dy }, this.isoLayout);
+        const screen = this.cameraCtrl.worldToScreen(world.x, world.y);
+        return { direction, vector: { x: screen.x - screenOrigin.x, y: screen.y - screenOrigin.y } };
+      });
+    }
+    const gesture: Gesture | null = pointer.wasTouch ? {
+      id: pointer.id, start: { x: pointer.x, y: pointer.y }, tile: { ...pos },
+      action: this.action, directions, crossed: false, consumed: false,
+    } : null;
+    this.pendingPointer = { id: pointer.id, pos, action: this.action, gesture };
+  }
+
+  private onPointerMove(pointer: Phaser.Input.Pointer): void {
+    const gesture = this.pendingPointer?.gesture;
+    if (gesture && gesture.id === pointer.id) updateGesture(gesture, { x: pointer.x, y: pointer.y });
   }
 
   private cancelPointer(): void {
+    this.cancelTouchEndCleanup?.();
+    this.cancelTouchEndCleanup = null;
     this.pendingPointer = null;
   }
 
@@ -627,8 +716,28 @@ export class GameScene extends Phaser.Scene {
     ) {
       return;
     }
+    if (pending.gesture) {
+      const result = finishGesture(pending.gesture, pointer.id, { x: pointer.x, y: pointer.y }, this.action, true, pointer.wasCanceled);
+      if (result.type === 'cancel') return;
+      if (result.type === 'swipe') {
+        const nut = this.state.units.find((unit) => unit.kind === 'nutcracker');
+        if (this.action !== 'rollSnowball' || !this.actionAllowed('rollSnowball') || !nut || !samePos(nut.pos, pending.gesture.tile)) return;
+        const target = this.validTargets('rollSnowball').find((pos) => {
+          const dir = this.directionTo(pos);
+          return dir?.dx === result.direction.dx && dir.dy === result.direction.dy;
+        });
+        if (target) this.confirmTile(target);
+        return;
+      }
+    }
     const pos = this.pointerToTile(pointer);
     if (!pos || !samePos(pos, pending.pos)) return;
+
+    this.confirmTile(pos, true);
+  }
+
+  private confirmTile(pos: Pos, allowSelection = false): void {
+    if (!this.inputEnabled || this.paused || this.processing || this.transitioning) return;
 
     if (this.action) {
       const action = this.action;
@@ -723,6 +832,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (!allowSelection) return;
     if (this.selected && samePos(this.selected, pos)) {
       this.clearSelection();
       return;
@@ -735,11 +845,17 @@ export class GameScene extends Phaser.Scene {
   private onShutdown(): void {
     this.cancelPointer();
     this.input.off('pointerdown', this.onPointerDown, this);
+    this.input.off('pointermove', this.onPointerMove, this);
     this.input.off('pointerup', this.onPointerUp, this);
     this.input.off('pointerupoutside', this.cancelPointer, this);
     this.input.off('gameout', this.cancelPointer, this);
     this.game.events.off(Phaser.Core.Events.BLUR, this.cancelPointer, this);
+    this.game.canvas.removeEventListener('touchstart', this.onTouchStartCapture, true);
+    this.game.canvas.removeEventListener('touchmove', this.onTouchMoveCapture, true);
+    this.game.canvas.removeEventListener('touchend', this.onTouchEndCapture, true);
+    this.game.canvas.removeEventListener('touchcancel', this.onTouchCancelCapture, true);
     this.input.keyboard?.off('keydown-ESC', this.onEscape);
+    this.input.keyboard?.off('keydown', this.onGameKey);
     this.unsubscribePauseLanguage?.();
     this.unsubscribePauseLanguage = null;
     this.unsubscribeUnitLanguage?.();
@@ -777,6 +893,18 @@ export class GameScene extends Phaser.Scene {
     this.renderDecor();
     this.renderUnits(animateUnits);
     this.applyMarks();
+    if (this.cursorMark?.scene) this.drawCursor();
+  }
+
+  private drawCursor(): void {
+    const points = tileDiamondPoints(this.cursor, this.isoLayout);
+    const g = this.cursorMark;
+    g.clear();
+    for (const [width, color] of [[7, 0x17213b], [3, 0xfff5ff]] as const) {
+      g.lineStyle(width, color, 1).beginPath().moveTo(points[0].x, points[0].y);
+      for (const point of points.slice(1)) g.lineTo(point.x, point.y);
+      g.closePath().strokePath();
+    }
   }
 
   /**
