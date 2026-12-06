@@ -1,12 +1,33 @@
 {
   "tickMs": 50,
   "hearts": 4,
-  "snow": { "start": 4, "gainEveryMs": 2000, "gain": 1, "max": 8 },
-  "hero": { "cellsPerSecond": 3 },
+  "snow": {
+    "start": 4,
+    "gainEveryMs": 2000,
+    "gain": 1,
+    "max": 8
+  },
+  "hero": {
+    "cellsPerSecond": 3
+  },
   "actions": {
-    "rollSnowball": { "cost": 1, "cooldownMs": 4000, "flightCellsPerSecond": 12, "damage": 1 },
-    "buildSnowdrift": { "cost": 2, "cooldownMs": 6000, "range": 2, "meltMs": 4000 },
-    "pushToIce": { "cost": 0, "cooldownMs": 3000, "stunMs": 2000 },
+    "rollSnowball": {
+      "cost": 1,
+      "cooldownMs": 4000,
+      "flightCellsPerSecond": 12,
+      "damage": 1
+    },
+    "buildSnowdrift": {
+      "cost": 2,
+      "cooldownMs": 6000,
+      "range": 2,
+      "meltMs": 4000
+    },
+    "pushToIce": {
+      "cost": 0,
+      "cooldownMs": 3000,
+      "stunMs": 2000
+    },
     "placeSnowman": {
       "cost": 3,
       "cooldownMs": 10000,
@@ -18,12 +39,31 @@
     }
   },
   "mice": {
-    "normal": { "hp": 1, "cellsPerSecond": 1 },
-    "candle": { "hp": 2, "cellsPerSecond": 1 },
-    "miner": { "hp": 2, "cellsPerSecond": 2 },
+    "normal": {
+      "hp": 1,
+      "cellsPerSecond": 0.5
+    },
+    "candle": {
+      "hp": 2,
+      "cellsPerSecond": 0.5
+    },
+    "miner": {
+      "hp": 2,
+      "cellsPerSecond": 1
+    },
     "breakDriftMs": 2000,
     "iceStunMs": 2000
   },
-  "king": { "hp": 5, "summonEveryMs": 10000, "stunMs": 2000, "doubleDamageWhenStunned": true },
-  "score": { "heart": 100, "snowLeft": 10, "miceKilled": 20, "iceStun": 15 }
+  "king": {
+    "hp": 5,
+    "summonEveryMs": 14000,
+    "stunMs": 2000,
+    "doubleDamageWhenStunned": true
+  },
+  "score": {
+    "heart": 100,
+    "snowLeft": 10,
+    "miceKilled": 20,
+    "iceStun": 15
+  }
 }

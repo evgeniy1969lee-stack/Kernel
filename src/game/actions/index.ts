@@ -2,5 +2,5 @@ export { buildSnowdrift } from './buildSnowdrift';
 export { pushToIce } from './pushToIce';
 export { placeSnowman } from './placeSnowman';
 export { rollSnowball } from './rollSnowball';
-export { unavailableReason, type ActionResult } from './common';
-export { actionFacing, actionAt } from './targets';
+export { unavailableCode, type ActionResult, type FailCode } from './common';
+export { actionAt, aimDirection } from './targets';

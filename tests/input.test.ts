@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { actionForKey, directionForKey, HeldKeys, isApplyKey } from '../src/ui/input/keyboard';
+import { actionForKey, cursorDirectionForKey, HeldKeys, isApplyKey, moveDirectionForKey } from '../src/ui/input/keyboard';
 import { finishGesture, movedPastThreshold, swipeDirection, updateGesture, SWIPE_THRESHOLD, type DirectionVector, type Gesture } from '../src/ui/input/gesture';
 import { isoLayoutFor, tileToScreen } from '../src/ui/iso';
 import { deferTouchEndCleanup } from '../src/ui/input/touchEndCleanup';
@@ -8,14 +8,23 @@ const event = (code: string, key = code, repeat = false) => ({ code, key, repeat
 
 describe('keyboard input', () => {
   it.each([
-    ['ArrowUp', 'KeyW', { dx: 0, dy: -1 }],
-    ['ArrowDown', 'KeyS', { dx: 0, dy: 1 }],
-    ['ArrowLeft', 'KeyA', { dx: -1, dy: 0 }],
-    ['ArrowRight', 'KeyD', { dx: 1, dy: 0 }],
-  ])('maps %s and %s to a direction', (arrow, letter, dir) => {
-    expect(directionForKey(event(arrow))).toEqual(dir);
-    expect(directionForKey(event(letter, 'ц'))).toEqual(dir);
-    expect(directionForKey(event(letter, 'ә', true))).toEqual(dir);
+    ['KeyW', { dx: 0, dy: -1 }],
+    ['KeyS', { dx: 0, dy: 1 }],
+    ['KeyA', { dx: -1, dy: 0 }],
+    ['KeyD', { dx: 1, dy: 0 }],
+  ])('WASD: %s двигает Щелкунчика, на любой раскладке', (code, dir) => {
+    expect(moveDirectionForKey(event(code, 'ц'))).toEqual(dir);
+    expect(cursorDirectionForKey(event(code))).toBeNull();
+  });
+
+  it.each([
+    ['ArrowUp', { dx: 0, dy: -1 }],
+    ['ArrowDown', { dx: 0, dy: 1 }],
+    ['ArrowLeft', { dx: -1, dy: 0 }],
+    ['ArrowRight', { dx: 1, dy: 0 }],
+  ])('стрелка %s двигает курсор, а не Щелкунчика', (code, dir) => {
+    expect(cursorDirectionForKey(event(code))).toEqual(dir);
+    expect(moveDirectionForKey(event(code))).toBeNull();
   });
 
   it('maps 1-4 to actions and Space/Enter to apply', () => {

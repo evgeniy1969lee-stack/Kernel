@@ -1,24 +1,25 @@
 import Phaser from 'phaser';
 import { audioManager } from '../audio/AudioManager';
 import { musicForLevel, SFX_KEYS, type SfxKey } from '../audio/keys';
-import { actionAt, actionFacing, unavailableReason, type ActionResult } from '../game/actions';
+import { actionAt, aimDirection, unavailableCode, type ActionResult, type FailCode } from '../game/actions';
 import type { Dir } from '../game/Grid';
-import { getHero, setHeroDir, setHeroTarget } from '../game/hero';
+import { getHero, HERO_REPEAT_MS, nudgeHero, setHeroTarget } from '../game/hero';
 import type { Facing } from '../game/Nutcracker';
 import { applyTick, onRunFinished, openLevel, startRun, type LevelSession, type RunState } from '../game/RunState';
 import { advance } from '../game/tick';
 import type { ActionKind, GameEvent, GameState, Pos, Unit } from '../game/types';
 import { isEnemy, manhattan, samePos } from '../game/units';
-import { subscribeLanguage, t } from '../i18n/i18n';
+import { subscribeLanguage, t, type TranslationKey } from '../i18n/i18n';
+import balance from '../data/balance.json';
 import { addRecord } from '../storage/records';
 import { ActionBar } from '../ui/ActionBar';
 import { CameraController } from '../ui/CameraController';
 import { createShanyrakTexture } from '../ui/easter/shanyrakTile';
 import { HUD } from '../ui/HUD';
 import { finishGesture, updateGesture, type DirectionVector, type Gesture } from '../ui/input/gesture';
-import { directionForKey, HeldKeys, isApplyKey, isGameKey } from '../ui/input/keyboard';
+import { cursorDirectionForKey, HeldKeys, isApplyKey, isGameKey, moveDirectionForKey } from '../ui/input/keyboard';
 import { deferTouchEndCleanup } from '../ui/input/touchEndCleanup';
-import { ISO_FIELD_AREA, isoDepth, isoLayoutFor, screenToTile, tileToScreen, type IsoLayout } from '../ui/iso';
+import { ISO_FIELD_AREA, isoDepth, isoLayoutFor, screenToTile, tileDiamondPoints, tileToScreen, type IsoLayout } from '../ui/iso';
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from '../ui/layout';
 import { LevelHint } from '../ui/LevelHint';
 import { NutcrackerView } from '../ui/NutcrackerView';
@@ -106,6 +107,11 @@ export class GameScene extends Phaser.Scene {
   private outcomeHandled = false;
   private action: ActionKind | null = null;
   private readonly held = new HeldKeys();
+  /** Курсор-прицел: клетка, куда попадёт действие. Не двигается вместе со Щелкунчиком. */
+  private cursor: Pos = { x: 0, y: 0 };
+  private cursorMark!: Phaser.GameObjects.Graphics;
+  private repeatMs = 0;
+  private rangeCells: Pos[] = [];
   private pendingPointer: { id: number; pos: Pos; gesture: Gesture } | null = null;
   private cancelTouchEndCleanup: (() => void) | null = null;
   private readonly onTouchStartCapture = (event: TouchEvent): void => {
@@ -149,23 +155,30 @@ export class GameScene extends Phaser.Scene {
     if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName))) return;
     if (isGameKey(event) && event.cancelable) event.preventDefault();
     if (!this.canPlay()) return;
-    if (directionForKey(event)) {
+    const move = moveDirectionForKey(event);
+    if (move) {
+      // Одно нажатие — один шаг; удержание повторяет шаг по таймеру (см. update).
+      if (event.repeat) return;
       this.held.press(event.code);
-      setHeroDir(this.state, this.held.direction());
+      this.repeatMs = 0;
+      nudgeHero(this.state, move);
       return;
     }
+    const aim = cursorDirectionForKey(event);
+    if (aim) {
+      this.moveCursor(aim.dx, aim.dy);
+      return;
+    }
+    // Клавиши 1–4 обрабатывает сама ActionBar. Space/Enter: одно нажатие — одно применение.
     if (event.repeat) return;
-    // Клавиши 1–4 обрабатывает сама ActionBar (actionForKey нужен только для preventDefault).
-    if (isApplyKey(event)) this.applyFacing();
+    if (isApplyKey(event)) this.applyAtCursor();
   };
   private readonly onKeyUp = (event: KeyboardEvent): void => {
-    if (!directionForKey(event)) return;
+    if (!moveDirectionForKey(event)) return;
     this.held.release(event.code);
-    if (this.session) setHeroDir(this.state, this.held.direction());
   };
   private readonly onBlur = (): void => {
     this.held.clear();
-    if (this.session && this.state.status === 'playing') setHeroDir(this.state, null);
     this.cancelPointer();
     this.openPause();
   };
@@ -187,7 +200,10 @@ export class GameScene extends Phaser.Scene {
     this.outcomeHandled = false;
     this.action = null;
     this.held.clear();
+    this.cursor = { ...(getHero(this.session.state)?.pos ?? { x: 0, y: 0 }) };
+    this.rangeCells = [];
     this.cancelPointer();
+    this.repeatMs = 0;
     this.accumulatorMs = 0;
     this.pendingEvents = [];
     this.trailMs = new Map();
@@ -236,6 +252,8 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', this.onShutdown, this);
 
     this.layoutField();
+    this.cursorMark = this.add.graphics();
+    this.markLayer.add(this.cursorMark);
     this.renderFrame(0);
     this.unsubscribeUnitLanguage = subscribeLanguage(() => {
       for (const view of this.unitViews.values()) view.destroy();
@@ -249,7 +267,7 @@ export class GameScene extends Phaser.Scene {
     this.actionBar = new ActionBar(
       this,
       (action) => this.selectAction(action),
-      () => this.applyFacing(),
+      () => this.applyAtCursor(),
     );
     this.levelHint = new LevelHint(this, this.state.levelId);
     this.warning = this.add
@@ -329,6 +347,14 @@ export class GameScene extends Phaser.Scene {
 
   override update(time: number, delta: number): void {
     if (!this.session || !this.hud) return;
+    if (this.canPlay() && this.held.direction()) {
+      // Удержание WASD повторяет шаг каждые 0,25 с.
+      this.repeatMs += delta;
+      while (this.repeatMs >= HERO_REPEAT_MS) {
+        this.repeatMs -= HERO_REPEAT_MS;
+        nudgeHero(this.state, this.held.direction()!);
+      }
+    }
     if (!this.paused && !this.transitioning && this.state.status === 'playing') {
       const stepped = advance(this.state, this.accumulatorMs, delta);
       this.accumulatorMs = stepped.accumulatorMs;
@@ -413,23 +439,50 @@ export class GameScene extends Phaser.Scene {
   // ───────────────────────── Команды игрока ─────────────────────────
 
   /** Выполняет действие. События идут в эффекты и в счётчики очков на ближайшем кадре. */
-  private perform(kind: ActionKind, pos?: Pos): ActionResult {
-    const result = pos ? actionAt(this.state, kind, pos) : actionFacing(this.state, kind);
-    if (result.ok) {
+  private perform(kind: ActionKind, pos: Pos): ActionResult {
+    const result = actionAt(this.state, kind, pos);
+    if (!result.ok) {
+      this.explain(result.code);
+    } else {
       this.pendingEvents.push(...result.events);
       const hero = getHero(this.state);
       if (hero) this.nutcrackerView?.setFacing(facingOf(hero.dir));
       this.nutcrackerView?.playAction(kind);
       if (kind !== 'rollSnowball') {
-        this.snowEffects.playSnowBurst(this.screenOf(pos ?? hero?.pos ?? { x: 0, y: 0 }), 10);
+        this.snowEffects.playSnowBurst(this.screenOf(pos), 10);
       }
     }
     return result;
   }
 
-  private applyFacing(): void {
-    if (!this.canPlay() || !this.action) return;
-    this.perform(this.action);
+  /** Space / кнопка «Применить»: действие к клетке под курсором. */
+  private applyAtCursor(): void {
+    if (!this.canPlay()) return;
+    if (!this.action) {
+      this.flashWarning(t('reason.noAction'), 1.6);
+      return;
+    }
+    this.perform(this.action, this.cursor);
+  }
+
+  /** Короткая причина отказа (i18n reason.<код>); «уровень закончен» молчит. */
+  private explain(code: FailCode): void {
+    if (code === 'finished') return;
+    this.flashWarning(t(`reason.${code}` as TranslationKey), 1.6);
+  }
+
+  private moveCursor(dx: number, dy: number): void {
+    const { grid } = this.state;
+    this.setCursor({
+      x: Math.max(0, Math.min(grid.width - 1, this.cursor.x + dx)),
+      y: Math.max(0, Math.min(grid.height - 1, this.cursor.y + dy)),
+    });
+  }
+
+  private setCursor(pos: Pos): void {
+    if (samePos(pos, this.cursor)) return;
+    this.cursor = { ...pos };
+    this.marksAt = 0;
   }
 
   private handleTap(pos: Pos): void {
@@ -439,16 +492,14 @@ export class GameScene extends Phaser.Scene {
     const enemy = state.units.find((u) => isEnemy(u.kind) && samePos(u.pos, pos));
     const adjacent = manhattan(hero.pos, pos) === 1;
     const kind = this.action;
+    this.setCursor(pos); // тап/клик ставит прицел
 
-    if (kind === 'buildSnowdrift' || kind === 'placeSnowman') {
+    // Выбранное действие применяется сразу к тапнутой клетке.
+    if (kind) {
       this.perform(kind, pos);
       return;
     }
-    if (kind === 'rollSnowball' && (hero.pos.x === pos.x || hero.pos.y === pos.y) && !samePos(hero.pos, pos)) {
-      this.perform('rollSnowball', pos);
-      return;
-    }
-    if (enemy && adjacent && unavailableReason(state, 'pushToIce') === null) {
+    if (enemy && adjacent && unavailableCode(state, 'pushToIce') === null) {
       this.perform('pushToIce', pos);
       return;
     }
@@ -496,6 +547,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onPointerMove(pointer: Phaser.Input.Pointer): void {
+    if (!pointer.wasTouch && this.canPlay()) {
+      const tile = this.pointerToTile(pointer);
+      if (tile) this.setCursor(tile); // мышь двигает прицел
+    }
     const gesture = this.pendingPointer?.gesture;
     if (gesture && gesture.id === pointer.id) updateGesture(gesture, { x: pointer.x, y: pointer.y });
   }
@@ -517,11 +572,10 @@ export class GameScene extends Phaser.Scene {
     if (result.type === 'swipe') {
       const hero = getHero(this.state);
       if (hero) {
-        const res = this.perform('rollSnowball', {
+        this.perform('rollSnowball', {
           x: hero.pos.x + result.direction.dx,
           y: hero.pos.y + result.direction.dy,
         });
-        if (!res.ok) this.flashWarning(t('warning.notReady'), 0.7);
       }
       return;
     }
@@ -550,12 +604,13 @@ export class GameScene extends Phaser.Scene {
       this.renderTiles();
     }
     this.renderUnits(timeMs);
+    this.drawCursor();
     if (this.hud && this.actionBar) {
       this.hud.update(state, this.session.run.score);
       const enabled = Object.fromEntries(
         (['rollSnowball', 'buildSnowdrift', 'pushToIce', 'placeSnowman'] as const).map((a) => [
           a,
-          unavailableReason(state, a) === null,
+          unavailableCode(state, a) === null,
         ]),
       ) as Record<ActionKind, boolean>;
       this.actionBar.update(state, { enabled, snowmenPlaced: state.snowmenPlaced });
@@ -567,15 +622,39 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Клетки, на которые выбранное действие сработает прямо сейчас (подсветка для касания). */
+  /** Рамка курсора-прицела на клетке: всегда видна (тёмная обводка + светлая линия). */
+  private drawCursor(): void {
+    if (!this.cursorMark?.scene) return;
+    const points = tileDiamondPoints(this.cursor, this.isoLayout);
+    const g = this.cursorMark;
+    g.clear();
+    for (const [width, color] of [[7, 0x17213b], [3, 0xfff5ff]] as const) {
+      g.lineStyle(width, color, 1).beginPath().moveTo(points[0].x, points[0].y);
+      for (const point of points.slice(1)) g.lineTo(point.x, point.y);
+      g.closePath().strokePath();
+    }
+  }
+
+  /**
+   * Подсветка под курсор: зелёным — куда сработает действие (линия кома до препятствия,
+   * допустимые клетки сугроба/снеговика/толчка), жёлтым — дальность снеговика (3 клетки вокруг курсора).
+   */
   private computeTargets(): Pos[] {
     const kind = this.action;
-    if (!kind || !this.canPlay() || kind === 'rollSnowball') return [];
-    const out: Pos[] = [];
+    this.rangeCells = [];
+    if (!kind || !this.canPlay()) return [];
     const hero = getHero(this.state);
-    if (!hero) return out;
+    if (!hero) return [];
+    if (kind === 'rollSnowball') {
+      const dir = aimDirection(hero.pos, this.cursor);
+      return dir ? this.state.grid.line(hero.pos, dir, this.state.grid.width + this.state.grid.height) : [];
+    }
+    const out: Pos[] = [];
     for (let y = 0; y < this.state.grid.height; y++) {
       for (let x = 0; x < this.state.grid.width; x++) {
+        if (kind === 'placeSnowman' && manhattan(this.cursor, { x, y }) <= balance.actions.placeSnowman.attackRange) {
+          this.rangeCells.push({ x, y });
+        }
         if (manhattan(hero.pos, { x, y }) > 2) continue;
         if (actionAt(cloneForProbe(this.state), kind, { x, y }).ok) out.push({ x, y });
       }
@@ -589,7 +668,7 @@ export class GameScene extends Phaser.Scene {
     this.tileViews.forEach((view, i) => {
       const p = { x: i % grid.width, y: Math.floor(i / grid.width) };
       view.highlight(this.targets.some((target) => samePos(target, p)), 'target');
-      view.highlight(false, 'selected');
+      view.highlight(this.rangeCells.some((cell) => samePos(cell, p)), 'selected');
     });
   }
 

@@ -11,20 +11,24 @@ export function getHero(state: GameState): Unit | undefined {
   return state.units.find((u) => u.kind === 'nutcracker');
 }
 
-/** Удержание направления (WASD/стрелки). null — отпустили. Отменяет путь по тапу. */
-export function setHeroDir(state: GameState, dir: Dir | null): void {
-  state.hero.dir = dir;
-  if (dir) {
-    state.hero.target = null;
-    const hero = getHero(state);
-    if (hero) hero.dir = dir;
-  }
+/**
+ * Один шаг (WASD): ставит направление в очередь и поворачивает Щелкунчика.
+ * Удержание клавиши повторяет вызов каждые HERO_REPEAT_MS. Отменяет путь по тапу.
+ */
+export function nudgeHero(state: GameState, dir: Dir): void {
+  state.hero.queued = dir;
+  state.hero.target = null;
+  const hero = getHero(state);
+  if (hero) hero.dir = dir;
 }
+
+/** Период повтора шага при удержании WASD, мс. */
+export const HERO_REPEAT_MS = 250;
 
 /** Тап по клетке: идти к ней. null — остановиться. */
 export function setHeroTarget(state: GameState, target: Pos | null): void {
   state.hero.target = target ? { ...target } : null;
-  if (target) state.hero.dir = null;
+  if (target) state.hero.queued = null;
 }
 
 /** Может ли Щелкунчик войти в клетку: не занята, не снеговик, не камень, не сугроб, не ёлка. */
@@ -36,10 +40,11 @@ export function heroCanEnter(state: GameState, pos: Pos): boolean {
 
 function startStep(state: GameState, hero: Unit): boolean {
   let next: Pos | null = null;
-  const { dir, target } = state.hero;
-  if (dir) {
-    hero.dir = dir;
-    next = { x: hero.pos.x + dir.dx, y: hero.pos.y + dir.dy };
+  const { queued, target } = state.hero;
+  if (queued) {
+    state.hero.queued = null; // одно нажатие — один шаг
+    hero.dir = queued;
+    next = { x: hero.pos.x + queued.dx, y: hero.pos.y + queued.dy };
   } else if (target) {
     if (samePos(target, hero.pos)) {
       state.hero.target = null;
@@ -57,7 +62,7 @@ function startStep(state: GameState, hero: Unit): boolean {
   }
   if (!next) return false;
   if (!heroCanEnter(state, next)) {
-    if (target && !dir) state.hero.target = null; // упёрлись: цель достигнута «вплотную»
+    if (target && !queued) state.hero.target = null; // упёрлись: цель достигнута «вплотную»
     return false;
   }
   hero.move = { from: { ...hero.pos }, elapsedMs: 0, totalMs: HERO_STEP_MS };

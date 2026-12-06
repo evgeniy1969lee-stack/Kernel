@@ -81,9 +81,9 @@ export interface LevelRules {
   spawns: readonly SpawnEvent[];
 }
 
-/** Ввод игрока: направление удержания и цель-клетка для тапа. */
+/** Ввод игрока: один поставленный в очередь шаг (WASD) и цель-клетка для тапа. */
 export interface HeroInput {
-  dir: Dir | null;
+  queued: Dir | null;
   target: Pos | null;
 }
 

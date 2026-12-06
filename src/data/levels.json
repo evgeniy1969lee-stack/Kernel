@@ -31,11 +31,11 @@
     },
     "timeLimitSec": 60,
     "spawn": {
-      "firstMs": 4000,
-      "intervalMs": 8000,
-      "minIntervalMs": 2500,
+      "firstMs": 8000,
+      "intervalMs": 12000,
+      "minIntervalMs": 3750,
       "accel": 0.88,
-      "count": 7,
+      "count": 4,
       "types": [
         "mouse"
       ]
@@ -111,10 +111,10 @@
     "timeLimitSec": 60,
     "spawn": {
       "firstMs": 4000,
-      "intervalMs": 7000,
-      "minIntervalMs": 2500,
+      "intervalMs": 10500,
+      "minIntervalMs": 3750,
       "accel": 0.88,
-      "count": 8,
+      "count": 5,
       "types": [
         "mouse"
       ]
@@ -200,10 +200,10 @@
     "timeLimitSec": 60,
     "spawn": {
       "firstMs": 4000,
-      "intervalMs": 7000,
-      "minIntervalMs": 2200,
+      "intervalMs": 10500,
+      "minIntervalMs": 3300,
       "accel": 0.88,
-      "count": 9,
+      "count": 5,
       "types": [
         "mouse",
         "candleMouse"
@@ -301,10 +301,10 @@
     "timeLimitSec": 75,
     "spawn": {
       "firstMs": 4000,
-      "intervalMs": 6500,
-      "minIntervalMs": 2000,
+      "intervalMs": 9750,
+      "minIntervalMs": 3000,
       "accel": 0.88,
-      "count": 12,
+      "count": 7,
       "types": [
         "mouse",
         "candleMouse",
@@ -417,8 +417,8 @@
     "timeLimitSec": 75,
     "spawn": {
       "firstMs": 6000,
-      "intervalMs": 9000,
-      "minIntervalMs": 5000,
+      "intervalMs": 13500,
+      "minIntervalMs": 7500,
       "accel": 0.9,
       "count": 4,
       "types": [

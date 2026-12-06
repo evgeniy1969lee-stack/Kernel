@@ -135,7 +135,7 @@ export function buildLevelState(def: LevelDef, seed: number = DEFAULT_SEED): Gam
     grid,
     cooldowns: { rollSnowball: 0, buildSnowdrift: 0, pushToIce: 0, placeSnowman: 0 },
     snowmenPlaced: 0,
-    hero: { dir: null, target: null },
+    hero: { queued: null, target: null },
     rules: {
       timeLimitMs: def.timeLimitSec !== undefined ? Math.round(def.timeLimitSec * 1000) : null,
       winOn: def.king ? 'king' : 'clear',

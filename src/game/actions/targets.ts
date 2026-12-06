@@ -1,21 +1,30 @@
-// Единая точка применения действий: по цели-клетке (тап) и «вперёд» (клавиша Space).
+// Единая точка применения действий к клетке-прицелу (курсор или тап). Без Phaser.
+import type { Dir } from '../Grid';
 import type { ActionKind, GameState, Pos } from '../types';
-import { dirBetween, isEnemy, samePos } from '../units';
 import { buildSnowdrift } from './buildSnowdrift';
 import { type ActionResult, fail, getNutcracker } from './common';
 import { placeSnowman } from './placeSnowman';
 import { pushToIce } from './pushToIce';
 import { rollSnowball } from './rollSnowball';
 
-/** Применяет действие к клетке. Для кома направление берётся от Щелкунчика к клетке. */
+/** Направление кома к клетке-прицелу: по большей оси (при равенстве — по горизонтали). null — прицел на самом Щелкунчике. */
+export function aimDirection(from: Pos, aim: Pos): Dir | null {
+  const dx = aim.x - from.x;
+  const dy = aim.y - from.y;
+  if (dx === 0 && dy === 0) return null;
+  if (Math.abs(dx) >= Math.abs(dy)) return { dx: dx > 0 ? 1 : -1, dy: 0 };
+  return { dx: 0, dy: dy > 0 ? 1 : -1 };
+}
+
+/** Применяет действие к клетке. Ком: направление задаёт клетка-прицел, летит по прямой до препятствия или мыши. */
 export function actionAt(state: GameState, kind: ActionKind, pos: Pos): ActionResult {
   const nut = getNutcracker(state);
-  if (!nut) return fail('на поле нет Щелкунчика');
+  if (!nut) return fail('noHero');
+  if (!state.grid.inBounds(pos.x, pos.y)) return fail('outOfField');
   switch (kind) {
     case 'rollSnowball': {
-      const d = dirBetween(nut.pos, pos);
-      if (d.dx !== 0 && d.dy !== 0) return fail('только по прямой');
-      return rollSnowball(state, d);
+      const d = aimDirection(nut.pos, pos);
+      return d ? rollSnowball(state, d) : fail('noDirection');
     }
     case 'buildSnowdrift':
       return buildSnowdrift(state, pos);
@@ -24,18 +33,4 @@ export function actionAt(state: GameState, kind: ActionKind, pos: Pos): ActionRe
     case 'placeSnowman':
       return placeSnowman(state, pos);
   }
-}
-
-/** Применяет действие «вперёд»: по взгляду Щелкунчика (клавиатура). Толчок ищет мышь рядом. */
-export function actionFacing(state: GameState, kind: ActionKind): ActionResult {
-  const nut = getNutcracker(state);
-  if (!nut) return fail('на поле нет Щелкунчика');
-  const ahead = { x: nut.pos.x + nut.dir.dx, y: nut.pos.y + nut.dir.dy };
-  if (kind === 'rollSnowball') return rollSnowball(state, nut.dir);
-  if (kind === 'pushToIce') {
-    const neighbors = [ahead, ...state.grid.neighbors(nut.pos.x, nut.pos.y).filter((p) => !samePos(p, ahead))];
-    const target = neighbors.find((p) => state.units.some((u) => isEnemy(u.kind) && samePos(u.pos, p)));
-    return target ? pushToIce(state, target) : fail('рядом нет мыши');
-  }
-  return kind === 'buildSnowdrift' ? buildSnowdrift(state, ahead) : placeSnowman(state, ahead);
 }
