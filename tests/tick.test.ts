@@ -430,4 +430,18 @@ describe('прицел и защита от ошибок', () => {
     expect(balance.mice.miner.cellsPerSecond).toBe(1);
     expect(balance.king.summonEveryMs).toBe(14000);
   });
+
+  it('на узком экране мыши на 20% медленнее (множитель сцены), по умолчанию 1', () => {
+    expect(balance.mice.smallScreenSpeedMultiplier).toBe(0.8);
+    expect(balance.mice.smallScreenWidthPx).toBe(900);
+    const fast = withKing(world({ gridWidth: 12 }, [{ x: 11, y: 2, kind: 'nora' }]));
+    const slow = withKing(world({ gridWidth: 12 }, [{ x: 11, y: 2, kind: 'nora' }]));
+    slow.mouseSpeedScale = balance.mice.smallScreenSpeedMultiplier;
+    const a = addUnit(fast, 'mouse', { x: 8, y: 2 }, 5);
+    const b = addUnit(slow, 'mouse', { x: 8, y: 2 }, 5);
+    run(fast, 100);
+    run(slow, 100);
+    expect(a.move!.totalMs).toBe(2000);
+    expect(b.move!.totalMs).toBe(2500);
+  });
 });

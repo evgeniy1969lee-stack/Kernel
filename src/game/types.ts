@@ -108,6 +108,8 @@ export interface GameState {
   /** Время до следующего призыва Короля, мс. */
   kingSummonMs: number;
   nextUnitId: number;
+  /** Множитель скорости мышей (1 по умолчанию; < 1 для узких экранов). Ставит сцена, не правила. */
+  mouseSpeedScale?: number;
   /** Состояние seeded RNG (mulberry32). */
   rng: number;
   score: number;

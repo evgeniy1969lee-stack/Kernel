@@ -71,7 +71,7 @@ function startStep(state: GameState, mouse: Unit, events: GameEvent[]): boolean 
   mouse.move = {
     from: { ...mouse.pos },
     elapsedMs: 0,
-    totalMs: Math.round(1000 / cellsPerSecond(mouse.kind)),
+    totalMs: Math.round(1000 / (cellsPerSecond(mouse.kind) * (state.mouseSpeedScale ?? 1))),
   };
   mouse.pos = { ...next };
   return true;

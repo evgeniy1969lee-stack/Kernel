@@ -231,10 +231,10 @@ export class ActionBar extends Phaser.GameObjects.Container {
 
   private refreshEnabled(): void {
     this.buttons.forEach((button, index) => {
-      const active = !this.inputBlocked && this.enabled[actions[index]];
-      button.setEnabled(active);
+      // Выбрать действие можно всегда (и во время перезарядки): готовность показывают кольцо и иконка.
+      button.setEnabled(!this.inputBlocked);
       const icon = this.icons[index];
-      if (icon) icon.setAlpha(active ? 1 : 0.42);
+      if (icon) icon.setAlpha(!this.inputBlocked && this.enabled[actions[index]] ? 1 : 0.42);
     });
     this.applyButton.setEnabled(!this.inputBlocked && this.selected !== null);
   }
