@@ -167,3 +167,41 @@ describe('звуки мышей (процедурные)', () => {
     expect(MUSIC_VOLUME).toBe(0.3);
   });
 });
+
+describe('возобновление аудио после жеста', () => {
+  function fakeTarget() {
+    const handlers = new Map<string, () => void>();
+    return {
+      handlers,
+      addEventListener: (name: string, fn: () => void) => void handlers.set(name, fn),
+      removeEventListener: (name: string) => void handlers.delete(name),
+    };
+  }
+  const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('на первом жесте возобновляет Phaser и синтезатор, затем снимает обработчики', async () => {
+    const phaserCtx = { state: 'suspended', resume: vi.fn(async () => { phaserCtx.state = 'running'; }) };
+    const unlock = vi.fn();
+    const sound = { mute: false, context: phaserCtx, unlock, play: vi.fn(), add: vi.fn() } as unknown as SoundManagerLike;
+    const synthResume = vi.fn(async () => true);
+    const manager = new AudioManager(sound, createMemoryStorage(), { play: vi.fn(), resume: synthResume });
+    const target = fakeTarget();
+    manager.unlockOnGesture(target);
+    expect([...target.handlers.keys()].sort()).toEqual(['keydown', 'pointerdown', 'touchend']);
+    target.handlers.get('keydown')!();
+    await flush();
+    expect(phaserCtx.resume).toHaveBeenCalledTimes(1);
+    expect(unlock).toHaveBeenCalled();
+    expect(synthResume).toHaveBeenCalledTimes(1);
+    expect(target.handlers.size).toBe(0);
+  });
+
+  it('если контекст ещё suspended, обработчики остаются до следующего жеста', async () => {
+    const manager = new AudioManager(null, createMemoryStorage(), { play: vi.fn(), resume: vi.fn(async () => false) });
+    const target = fakeTarget();
+    manager.unlockOnGesture(target);
+    target.handlers.get('pointerdown')!();
+    await flush();
+    expect(target.handlers.size).toBe(3);
+  });
+});
