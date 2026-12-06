@@ -1,32 +1,69 @@
-import type { Pos } from '../../game/types';
+import type { Dir } from '../../game/Grid';
+import type { ActionKind } from '../../game/types';
 
 export interface KeyboardInput {
   key: string;
   code: string;
-  repeat: boolean;
+  repeat?: boolean;
 }
 
-export type KeyboardCommand = { type: 'move'; delta: Pos } | { type: 'confirm' } | { type: 'endTurn' };
+const DIRECTIONS: Record<string, Dir> = {
+  ArrowUp: { dx: 0, dy: -1 }, KeyW: { dx: 0, dy: -1 },
+  ArrowDown: { dx: 0, dy: 1 }, KeyS: { dx: 0, dy: 1 },
+  ArrowLeft: { dx: -1, dy: 0 }, KeyA: { dx: -1, dy: 0 },
+  ArrowRight: { dx: 1, dy: 0 }, KeyD: { dx: 1, dy: 0 },
+};
 
-/** Physical letter keys stay in the same place across keyboard layouts. */
-export function keyboardCommand(event: KeyboardInput): KeyboardCommand | null {
-  const directions: Record<string, Pos> = {
-    ArrowUp: { x: 0, y: -1 }, KeyW: { x: 0, y: -1 },
-    ArrowDown: { x: 0, y: 1 }, KeyS: { x: 0, y: 1 },
-    ArrowLeft: { x: -1, y: 0 }, KeyA: { x: -1, y: 0 },
-    ArrowRight: { x: 1, y: 0 }, KeyD: { x: 1, y: 0 },
-  };
-  const delta = directions[event.code] ?? directions[event.key];
-  if (delta) return { type: 'move', delta };
-  if (event.repeat) return null;
-  if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space' || event.key === 'Enter' || event.key === ' ') return { type: 'confirm' };
-  if (event.code === 'KeyE') return { type: 'endTurn' };
-  return null;
+const ACTION_KEYS: Record<string, ActionKind> = {
+  Digit1: 'rollSnowball', Numpad1: 'rollSnowball',
+  Digit2: 'buildSnowdrift', Numpad2: 'buildSnowdrift',
+  Digit3: 'pushToIce', Numpad3: 'pushToIce',
+  Digit4: 'placeSnowman', Numpad4: 'placeSnowman',
+};
+
+/** Физические клавиши букв не зависят от раскладки. */
+export function directionForKey(event: KeyboardInput): Dir | null {
+  return DIRECTIONS[event.code] ?? DIRECTIONS[event.key] ?? null;
 }
 
-export function moveCursor(pos: Pos, delta: Pos, width: number, height: number): Pos {
-  return {
-    x: Math.max(0, Math.min(width - 1, pos.x + delta.x)),
-    y: Math.max(0, Math.min(height - 1, pos.y + delta.y)),
-  };
+/** Клавиши 1–4 выбирают действие. */
+export function actionForKey(event: KeyboardInput): ActionKind | null {
+  return ACTION_KEYS[event.code] ?? null;
+}
+
+/** Space и Enter применяют выбранное действие. */
+export function isApplyKey(event: KeyboardInput): boolean {
+  return event.code === 'Space' || event.code === 'Enter' || event.code === 'NumpadEnter' || event.key === ' ';
+}
+
+/** Клавиши, для которых нужно отключить прокрутку страницы. */
+export function isGameKey(event: KeyboardInput): boolean {
+  return directionForKey(event) !== null || isApplyKey(event) || actionForKey(event) !== null;
+}
+
+/** Удерживаемые клавиши движения в порядке нажатия. */
+export class HeldKeys {
+  private readonly order: string[] = [];
+
+  press(code: string): void {
+    if (!DIRECTIONS[code]) return;
+    const i = this.order.indexOf(code);
+    if (i >= 0) this.order.splice(i, 1);
+    this.order.push(code);
+  }
+
+  release(code: string): void {
+    const i = this.order.indexOf(code);
+    if (i >= 0) this.order.splice(i, 1);
+  }
+
+  clear(): void {
+    this.order.length = 0;
+  }
+
+  /** Направление последней нажатой из удерживаемых клавиш или null. */
+  direction(): Dir | null {
+    const last = this.order[this.order.length - 1];
+    return last ? DIRECTIONS[last]! : null;
+  }
 }

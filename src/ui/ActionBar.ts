@@ -13,10 +13,9 @@ import {
 import { TEXTURE_KEYS } from './sprites/animationKeys';
 import { button as buttonTheme, colors, typography } from './theme';
 
-/** Availability and usage counts supplied by the game logic for the current state. */
+/** Доступность действия считает сцена по состоянию: перезарядка и снег проверяет сама панель. */
 export interface ActionAvailability {
   enabled: Readonly<Record<ActionKind, boolean>>;
-  pushUsedThisTurn: boolean;
   snowmenPlaced: number;
 }
 
@@ -43,8 +42,10 @@ export class ActionBar extends Phaser.GameObjects.Container {
   private readonly buttons: Button[] = [];
   private readonly icons: Array<Phaser.GameObjects.Image | null> = [];
   private readonly costs: Phaser.GameObjects.Text[] = [];
-  private readonly details: Phaser.GameObjects.Text[] = [];
   private readonly highlight: Phaser.GameObjects.Graphics;
+  private readonly rings: Phaser.GameObjects.Graphics;
+  private cooldownFraction: Record<ActionKind, number> = { rollSnowball: 0, buildSnowdrift: 0, pushToIce: 0, placeSnowman: 0 };
+  private lastRingKey = '';
   private readonly unsubscribeLanguage: () => void;
   private selected: ActionKind | null = null;
   private enabled: Record<ActionKind, boolean> = {
@@ -53,11 +54,9 @@ export class ActionBar extends Phaser.GameObjects.Container {
     pushToIce: false,
     placeSnowman: false,
   };
-  private pushUsed = false;
   private snowmenPlaced = 0;
   private inputBlocked = false;
-  private endTurnBlocked = false;
-  private readonly endTurn: Button;
+  private readonly applyButton: Button;
   private destroyed = false;
   private readonly handleSceneEnd = (): void => {
     this.destroy();
@@ -75,7 +74,7 @@ export class ActionBar extends Phaser.GameObjects.Container {
   constructor(
     scene: Phaser.Scene,
     private readonly onSelect: (action: ActionKind | null) => void,
-    onEndTurn: () => void,
+    onApply: () => void,
   ) {
     super(scene, 0, 0);
 
@@ -127,25 +126,27 @@ export class ActionBar extends Phaser.GameObjects.Container {
           .setDisplaySize(48, 48);
       }
 
-      const cost = scene.add.text(x, 673, '', { ...textStyle, fontSize: '14px', color: '#bae6fd' }).setOrigin(0.5, 0);
-      const detail = scene.add.text(x, 691, '', { ...textStyle, fontSize: '13px', color: '#fde68a' }).setOrigin(0.5, 0);
+      // Одна строка «❄ стоимость · перезарядка»: 21 px, на телефоне 844×390 это ≥ 14 px.
+      const cost = scene.add.text(x, 676, '', { ...textStyle, fontSize: '21px', color: '#bae6fd' }).setOrigin(0.5, 0);
 
       this.buttons.push(button);
       this.icons.push(icon);
       this.costs.push(cost);
-      this.details.push(detail);
-      this.add(icon ? [button, icon, cost, detail] : [button, cost, detail]);
+      this.add(icon ? [button, icon, cost] : [button, cost]);
     });
 
-    this.endTurn = new Button(scene, {
+    this.applyButton = new Button(scene, {
       x: ACTION_BUTTON_FIRST_X + 4 * ACTION_BUTTON_STEP,
       y: ACTION_BUTTON_Y,
       width: ACTION_BUTTON_WIDTH,
       height: ACTION_BUTTON_HEIGHT,
       text: '',
-      onClick: onEndTurn,
+      onClick: onApply,
     });
-    this.add(this.endTurn);
+    this.add(this.applyButton);
+
+    this.rings = scene.add.graphics();
+    this.add(this.rings);
 
     this.highlight = scene.add.graphics();
     this.add(this.highlight);
@@ -168,11 +169,13 @@ export class ActionBar extends Phaser.GameObjects.Container {
         availability.enabled[action] &&
         state.snow >= balance.actions[action].cost;
     }
-    this.pushUsed = availability.pushUsedThisTurn;
+    for (const action of actions) {
+      this.cooldownFraction[action] = Math.max(0, Math.min(1, state.cooldowns[action] / balance.actions[action].cooldownMs));
+    }
+    this.drawRings();
     this.snowmenPlaced = availability.snowmenPlaced;
     this.refreshEnabled();
     this.refreshText();
-    if (this.selected && !this.enabled[this.selected]) this.resetSelection();
   }
 
   /** Clear the selection after an action is applied or cancelled by the scene. */
@@ -189,9 +192,20 @@ export class ActionBar extends Phaser.GameObjects.Container {
     this.refreshEnabled();
   }
 
-  setEndTurnBlocked(blocked: boolean): void {
-    this.endTurnBlocked = blocked;
-    this.refreshEnabled();
+  /** Кольцо перезарядки на иконке: заполненная дуга — сколько осталось ждать. */
+  private drawRings(): void {
+    const key = actions.map((a) => Math.round(this.cooldownFraction[a] * 48)).join(',');
+    if (key === this.lastRingKey) return;
+    this.lastRingKey = key;
+    this.rings.clear();
+    actions.forEach((action, index) => {
+      const f = this.cooldownFraction[action];
+      if (f <= 0) return;
+      const cx = ACTION_BUTTON_FIRST_X + index * ACTION_BUTTON_STEP - ACTION_BUTTON_WIDTH / 2 + 31;
+      const start = -Math.PI / 2;
+      this.rings.fillStyle(0x0b1626, 0.55).fillCircle(cx, ACTION_BUTTON_Y, 24);
+      this.rings.lineStyle(5, 0x7dd3fc, 1).beginPath().arc(cx, ACTION_BUTTON_Y, 22, start, start + Math.PI * 2 * f, false).strokePath();
+    });
   }
 
   override destroy(fromScene?: boolean): void {
@@ -205,7 +219,7 @@ export class ActionBar extends Phaser.GameObjects.Container {
   }
 
   private select(action: ActionKind): void {
-    if (this.destroyed || this.inputBlocked || !this.enabled[action]) return;
+    if (this.destroyed || this.inputBlocked) return;
     if (this.selected === action) {
       this.resetSelection();
       return;
@@ -222,22 +236,15 @@ export class ActionBar extends Phaser.GameObjects.Container {
       const icon = this.icons[index];
       if (icon) icon.setAlpha(active ? 1 : 0.42);
     });
-    this.endTurn.setEnabled(!this.inputBlocked && !this.endTurnBlocked);
+    this.applyButton.setEnabled(!this.inputBlocked && this.selected !== null);
   }
 
   private refreshText(): void {
     if (this.destroyed) return;
-    this.endTurn.setText(t('actions.endTurn'));
+    this.applyButton.setText(t('actions.apply'));
     actions.forEach((action, index) => {
       this.buttons[index].setText(`[${index + 1}] ${t(`actions.${action}`)}`);
-      this.costs[index].setText(`❄ ${t('actions.snow')}: ${balance.actions[action].cost}`);
-      const detail =
-        action === 'pushToIce' && this.pushUsed
-          ? t('actions.used')
-          : action === 'placeSnowman'
-            ? `${t('actions.snowmanCount')}: ${this.snowmenPlaced}/${balance.actions.placeSnowman.maxPerLevel}`
-            : '';
-      this.details[index].setText(detail);
+      this.costs[index].setText(`❄ ${balance.actions[action].cost}  ·  ${(balance.actions[action].cooldownMs / 1000).toFixed(0)} ${t('actions.sec')}${action === 'placeSnowman' ? `  ·  ${this.snowmenPlaced}/${balance.actions.placeSnowman.maxPerLevel}` : ''}`);
     });
   }
 

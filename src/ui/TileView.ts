@@ -21,7 +21,14 @@ export const TILE_PALETTE: Record<TileKind, TilePalette> = {
   path: { top: 0xeaf2f8, leftSide: 0xc2d5e4, rightSide: 0x9bb5ca, stroke: 0x455c72 },
   nora: { top: 0x624638, leftSide: 0x463026, rightSide: 0x312018, stroke: 0x1e130e },
   tree: { top: 0xe9f5ef, leftSide: 0xbad4c8, rightSide: 0x92b4a5, stroke: 0x2e5847 },
+  rock: { top: 0xb6bcc6, leftSide: 0x8b929e, rightSide: 0x6c7380, stroke: 0x363c46 },
 };
+
+/** Секунд до таяния сугроба (округление вверх) или null, если не тает. */
+export function meltSeconds(tile: Tile): number | null {
+  const ms = tile.snowdrift?.meltMsLeft;
+  return ms === null || ms === undefined ? null : Math.max(1, Math.ceil(ms / 1000));
+}
 
 export type HighlightKind = 'selected' | 'target';
 
@@ -118,12 +125,14 @@ export class TileView {
   /** Обновляет вид клетки (тип тайла, сугроб, степень таяния). */
   setTile(tile: Tile): void {
     const hadDrift = this.tile.snowdrift !== null;
-    const prevMelt = this.tile.snowdrift?.meltTurnsLeft ?? null;
+    const prevMelt = meltSeconds(this.tile);
+    const prevKind = this.tile.kind;
     this.tile = tile;
     const hasDrift = tile.snowdrift !== null;
-    const nextMelt = tile.snowdrift?.meltTurnsLeft ?? null;
-    const animateDrift = (!hadDrift && hasDrift) || (hasDrift && prevMelt !== nextMelt);
-    this.refresh(animateDrift);
+    const nextMelt = meltSeconds(tile);
+    // Таймер таяния меняется каждый шаг: перерисовываем только при смене секунды.
+    if (prevKind === tile.kind && hadDrift === hasDrift && prevMelt === nextMelt) return;
+    this.refresh(!hadDrift && hasDrift);
   }
 
   setLayout(layout: IsoLayout): void {
@@ -317,6 +326,13 @@ export class TileView {
       this.details.fillEllipse(0, 2, hw * 0.78, hh * 0.66);
       this.details.lineStyle(2, 0x8c6852, 0.8);
       this.details.strokeEllipse(0, 2, hw * 0.78, hh * 0.66);
+    } else if (this.tile.kind === 'rock') {
+      // Камень: два валуна с бликом
+      this.details.fillStyle(0x4a505c, 0.35).fillEllipse(0, 6, hw * 1.0, hh * 0.6);
+      this.details.fillStyle(0x9aa1ad, 1).fillEllipse(-hw * 0.12, -hh * 0.1, hw * 0.78, hh * 0.9);
+      this.details.lineStyle(2, 0x363c46, 1).strokeEllipse(-hw * 0.12, -hh * 0.1, hw * 0.78, hh * 0.9);
+      this.details.fillStyle(0xdde1e8, 0.9).fillEllipse(-hw * 0.28, -hh * 0.3, hw * 0.26, hh * 0.22);
+      this.details.fillStyle(0x80878f, 1).fillEllipse(hw * 0.28, hh * 0.1, hw * 0.4, hh * 0.46);
     } else if (this.tile.kind === 'tree') {
       // Уютный уголок с подарками у ёлки
       this.details.fillStyle(0x256d44, 0.42);
@@ -362,7 +378,7 @@ export class TileView {
     this.driftSprite.setVisible(hasDrift);
 
     if (hasDrift) {
-      const melt = drift.meltTurnsLeft;
+      const melt = meltSeconds(this.tile);
       // Чем меньше ходов до таяния, тем сильнее сугроб проседает!
       const meltFactor = melt === 1 ? 0.66 : 1.0;
       const targetW = hw * 1.48;

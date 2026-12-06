@@ -1,43 +1,29 @@
-// Катить снежок (задача C3). Снежок катится по прямой, сбивает первую мышь на пути.
-
+// Катить ком: летит по прямой, пока не попадёт в мышь или препятствие. Урон считает tick.
 import balance from '../../data/balance.json';
 import type { Dir } from '../Grid';
-import type { GameEvent, GameState, Unit } from '../types';
-import { MOUSE_KINDS, type ActionResult, checkPaid, fail, getNutcracker, samePos } from './common';
+import { makeUnit } from '../units';
+import type { GameState } from '../types';
+import { type ActionResult, fail, getNutcracker, isBlockedTile, nextId, pay, unavailableReason, unitAt } from './common';
 
-const COST = balance.actions.rollSnowball.cost;
-
-export function rollSnowball(state: GameState, dir: Dir): ActionResult {
-  const blocked = checkPaid(state, COST);
-  if (blocked) return blocked;
-
+export function rollSnowball(state: GameState, dir?: Dir): ActionResult {
+  const reason = unavailableReason(state, 'rollSnowball');
+  if (reason) return fail(reason);
   const nut = getNutcracker(state);
   if (!nut) return fail('на поле нет Щелкунчика');
-
-  // line() останавливается перед сугробом или ёлкой, поэтому снежок не пролетает сквозь них.
-  const path = state.grid.line(nut.pos, dir, state.grid.width + state.grid.height);
-
-  const events: GameEvent[] = [];
-  let units: Unit[] = state.units;
-
-  for (const cell of path) {
-    const target = units.find((u) => MOUSE_KINDS.has(u.kind) && samePos(u.pos, cell));
-    if (!target) continue;
-
-    // Король, оглушённый толчком, получает двойной урон.
-    const damage = target.kind === 'mouseKing' && target.stunned > 0 ? 2 : 1;
-    const hp = target.hp - damage;
-    units =
-      hp <= 0
-        ? units.filter((u) => u.id !== target.id)
-        : units.map((u) => (u.id === target.id ? { ...u, hp } : u));
-    events.push({ type: 'hit', unitId: target.id, damage });
-    break; // снежок останавливается на первой мыши
+  const d = dir ?? nut.dir;
+  if (d.dx === 0 && d.dy === 0) return fail('нет направления');
+  const next = { x: nut.pos.x + d.dx, y: nut.pos.y + d.dy };
+  if (!state.grid.inBounds(next.x, next.y) || isBlockedTile(state.grid.get(next.x, next.y))) {
+    return fail('впереди препятствие');
   }
-
+  if (unitAt(state.units, next)?.kind === 'snowman') return fail('впереди снеговик');
+  nut.dir = d;
+  const ball = makeUnit(nextId(state, 'snowball'), 'snowball', nut.pos, balance.actions.rollSnowball.damage);
+  ball.dir = d;
+  state.units.push(ball);
+  pay(state, 'rollSnowball');
   return {
     ok: true,
-    state: { ...state, units, snow: state.snow - COST, actionsUsedThisTurn: true },
-    events,
+    events: [{ type: 'snowballFired', unitId: ball.id, from: { ...nut.pos }, dir: d }],
   };
 }

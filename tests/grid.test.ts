@@ -3,7 +3,7 @@ import { Grid } from '../src/game/Grid';
 import type { Tile } from '../src/game/types';
 
 const plain: Tile = { kind: 'path', snowdrift: null };
-const drift: Tile = { kind: 'snow', snowdrift: { meltTurnsLeft: null } };
+const drift: Tile = { kind: 'snow', snowdrift: { meltMsLeft: null } };
 const tree: Tile = { kind: 'tree', snowdrift: null };
 
 function empty(w: number, h: number): Grid {

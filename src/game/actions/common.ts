@@ -1,50 +1,61 @@
-// Общие проверки и хелперы для четырёх действий (задача C3). Без Phaser.
+// Общие проверки и хелперы действий. Без Phaser.
+// Действия МЕНЯЮТ переданный state (tick тоже мутирует): вызывать на «живом» состоянии.
+import balance from '../../data/balance.json';
+import type { ActionKind, GameEvent, GameState, Unit } from '../types';
+import { isBlockedTile, samePos, unitAt } from '../units';
 
-import type { GameEvent, GameState, Pos, Tile, Unit, UnitKind } from '../types';
+export { isBlockedTile, samePos, unitAt };
 
-export type ActionResult =
-  | { ok: true; state: GameState; events: GameEvent[] }
-  | { ok: false; reason: string };
-
-export const MOUSE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>([
-  'mouse',
-  'candleMouse',
-  'minerMouse',
-  'mouseKing',
-]);
+export type ActionResult = { ok: true; events: GameEvent[] } | { ok: false; reason: string };
 
 export function fail(reason: string): ActionResult {
   return { ok: false, reason };
-}
-
-export function samePos(a: Pos, b: Pos): boolean {
-  return a.x === b.x && a.y === b.y;
 }
 
 export function getNutcracker(state: GameState): Unit | undefined {
   return state.units.find((u) => u.kind === 'nutcracker');
 }
 
-export function unitAt(units: readonly Unit[], pos: Pos): Unit | undefined {
-  return units.find((u) => samePos(u.pos, pos));
-}
-
-/** Клетка, через которую нельзя пройти: сугроб или ёлка. */
-export function isBlockedTile(tile: Tile): boolean {
-  return tile.snowdrift !== null || tile.kind === 'tree';
-}
-
-/** Уникальный id для нового юнита на этом ходу. */
 export function nextId(state: GameState, prefix: string): string {
-  let n = 0;
-  while (state.units.some((u) => u.id === `${prefix}-${state.turn}-${n}`)) n++;
-  return `${prefix}-${state.turn}-${n}`;
+  return `${prefix}-${state.nextUnitId++}`;
 }
 
-/** Проверки для платного действия: статус, одно действие за ход, хватает снега. */
-export function checkPaid(state: GameState, cost: number): ActionResult | null {
-  if (state.status !== 'playing') return fail('уровень уже завершён');
-  if (state.actionsUsedThisTurn) return fail('в этом ходу уже было платное действие');
-  if (state.snow < cost) return fail(`не хватает снега: нужно ${cost}, есть ${state.snow}`);
+/** Стоимость снега действия. */
+export function costOf(kind: ActionKind): number {
+  return balance.actions[kind].cost;
+}
+
+/** Причина, по которой действие недоступно сейчас, или null, если готово. */
+export function unavailableReason(state: GameState, kind: ActionKind): string | null {
+  if (state.status !== 'playing') return 'уровень уже завершён';
+  if (state.cooldowns[kind] > 0) return 'перезарядка';
+  if (state.snow < costOf(kind)) return `не хватает снега: нужно ${costOf(kind)}, есть ${state.snow}`;
+  if (kind === 'placeSnowman' && state.snowmenPlaced >= balance.actions.placeSnowman.maxPerLevel) {
+    return `лимит снеговиков на уровень: ${balance.actions.placeSnowman.maxPerLevel}`;
+  }
   return null;
+}
+
+/** Списывает снег и запускает перезарядку. */
+export function pay(state: GameState, kind: ActionKind): void {
+  state.snow -= costOf(kind);
+  state.cooldowns[kind] = balance.actions[kind].cooldownMs;
+}
+
+/** Множитель урона по Королю: оглушён — вдвое. */
+export function damageMultiplier(unit: Unit): number {
+  return unit.kind === 'mouseKing' && unit.stunned > 0 && balance.king.doubleDamageWhenStunned ? 2 : 1;
+}
+
+/** Наносит урон, убирает убитого, добавляет события. Возвращает фактический урон. */
+export function damageUnit(state: GameState, target: Unit, base: number, events: GameEvent[]): number {
+  const damage = base * damageMultiplier(target);
+  target.hp -= damage;
+  const killed = target.hp <= 0;
+  events.push({ type: 'hit', unitId: target.id, kind: target.kind, damage, killed, pos: { ...target.pos } });
+  if (killed) {
+    state.units = state.units.filter((u) => u.id !== target.id);
+    if (target.kind === 'mouseKing') events.push({ type: 'kingDown' });
+  }
+  return damage;
 }

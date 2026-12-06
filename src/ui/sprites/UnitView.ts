@@ -242,8 +242,7 @@ export class UnitView {
 
     const targetH = Math.max(44, layout.tileHeight * KIND_HEIGHT_MULT[unit.kind]);
     if (this.sprite) {
-      const sizeScale = unit.kind === 'snowball' && unit.size ? 1 + (unit.size - 1) * 0.14 : 1;
-      const sc = (targetH * sizeScale) / Math.max(1, this.sprite.height);
+      const sc = targetH / Math.max(1, this.sprite.height);
       this.sprite.setScale(sc);
     }
 
@@ -262,10 +261,10 @@ export class UnitView {
     }
 
     const showHp = unit.kind !== 'snowball';
-    const badgeVal = unit.kind === 'snowball' && unit.size ? String(unit.size) : String(unit.hp);
-    this.hpBg.setVisible(showHp || Boolean(unit.size)).setPosition(layout.halfW * 0.36, -6);
+    const badgeVal = String(Math.max(0, Math.ceil(unit.hp)));
+    this.hpBg.setVisible(showHp).setPosition(layout.halfW * 0.36, -6);
     this.hpText
-      .setVisible(showHp || Boolean(unit.size))
+      .setVisible(showHp)
       .setText(badgeVal)
       .setPosition(layout.halfW * 0.36, -6);
 
@@ -305,6 +304,24 @@ export class UnitView {
       }
     } else {
       this.container.setPosition(nextScreen.x, nextScreen.y);
+    }
+  }
+
+  /**
+   * Покадровая позиция в реальном времени: renderPos — дробные координаты клетки
+   * (интерполяция шага). Твины не используются, шаг рисует игровое время.
+   */
+  place(unit: Unit, layout: IsoLayout, renderPos: Pos, timeMs: number): void {
+    this.sync(unit, layout, false);
+    const screen = tileToScreen(renderPos, layout);
+    this.container.setPosition(screen.x, screen.y);
+    this.container.setDepth(isoDepth(renderPos, 5));
+    if (unit.move && unit.kind !== 'snowball') {
+      // Прыжок мыши между клетками (синус по прогрессу шага)
+      const progress = Math.min(1, unit.move.elapsedMs / unit.move.totalMs);
+      this.body.y = unit.stunned > 0 ? 0 : -Math.sin(progress * Math.PI) * 12;
+    } else {
+      this.body.y = unit.stunned > 0 ? Math.sin(timeMs / 90) * 1.5 : 0;
     }
   }
 

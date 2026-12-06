@@ -1,9 +1,7 @@
 // Забег (задача C5): уровни по порядку, очки, итог. Чистая логика, без Phaser.
 
-import { getLevelDef, LEVELS, LevelLoader, type LevelDef } from './LevelLoader';
-import { isMouseUnit } from './mice/moveMice';
+import { DEFAULT_SEED, getLevelDef, LEVELS, LevelLoader, type LevelDef } from './LevelLoader';
 import { calculateScore } from './score';
-import { NO_CARRY, spawnDueWaves, type WaveCarry } from './waves';
 import type { GameEvent, GameState } from './types';
 import type { AddRecordResult } from '../storage/records';
 
@@ -43,21 +41,18 @@ export interface RunState {
 /** Пустой хук конца забега по умолчанию. */
 const noopFinished = (_run: RunState): void => {};
 
-/** Сессия одного уровня: всё, что нужно для хода. Не содержит Phaser-объектов. */
+/** Сессия одного уровня: всё, что нужно для игры. Не содержит Phaser-объектов. */
 export interface LevelSession {
   run: RunState;
   def: LevelDef;
   state: GameState;
-  carry: WaveCarry;
-  /** Состояние на начало хода: от него считаются убитые мыши. */
-  turnBase: GameState;
 }
 
-export type TurnOutcome = 'playing' | 'advance' | 'finished';
+export type TickOutcome = 'playing' | 'advance' | 'finished';
 
-export interface AppliedTurn {
+export interface AppliedTick {
   session: LevelSession;
-  outcome: TurnOutcome;
+  outcome: TickOutcome;
 }
 
 /** Уникальный id забега. */
@@ -91,35 +86,22 @@ export function evaluateLevel(state: GameState, def: LevelDef): LevelResult {
   return 'won';
 }
 
-/**
- * Мыши, убитые за ход: сумма урона из hit по id ≥ hp юнита из состояния
- * на начало хода. Мыши, дошедшие до ёлки, исчезают без hit и не считаются.
- * Короли не входят в miceKilled.
- */
-export function countMiceKilled(turnBase: GameState, events: readonly GameEvent[]): number {
-  const damage = new Map<string, number>();
-  for (const e of events) {
-    if (e.type === 'hit') damage.set(e.unitId, (damage.get(e.unitId) ?? 0) + e.damage);
-  }
-  let killed = 0;
-  for (const [id, total] of damage) {
-    const unit = turnBase.units.find((u) => u.id === id);
-    if (unit && isMouseUnit(unit.kind) && total >= unit.hp) killed++;
-  }
-  return killed;
+/** Убитые мыши по событиям. Король не входит в miceKilled. */
+export function countMiceKilled(events: readonly GameEvent[]): number {
+  return events.filter((e) => e.type === 'hit' && e.killed && e.kind !== 'mouseKing').length;
 }
 
-/** Оглушения на льду за ход: каждое событие stunned. */
+/** Оглушения (лёд, толчок): каждое событие stunned. */
 export function countIceStuns(events: readonly GameEvent[]): number {
   return events.filter((e) => e.type === 'stunned').length;
 }
 
-/** Прибавляет счётчики хода к забегу. Новый объект. */
-export function recordEvents(run: RunState, turnBase: GameState, events: readonly GameEvent[]): RunState {
+/** Прибавляет счётчики шага к забегу. Новый объект. */
+export function recordEvents(run: RunState, events: readonly GameEvent[]): RunState {
   return {
     ...run,
     counters: {
-      miceKilled: run.counters.miceKilled + countMiceKilled(turnBase, events),
+      miceKilled: run.counters.miceKilled + countMiceKilled(events),
       iceStuns: run.counters.iceStuns + countIceStuns(events),
     },
   };
@@ -184,45 +166,31 @@ export function finishLevel(
   return finished;
 }
 
-/** Открывает текущий уровень забега: строит состояние и спавнит волны первого хода. */
-export function openLevel(run: RunState): LevelSession {
+/** Открывает текущий уровень забега. Seed делает прохождение воспроизводимым. */
+export function openLevel(run: RunState, seed: number = DEFAULT_SEED): LevelSession {
   const def = getLevelDef(run.levelIndex);
-  const base = LevelLoader.load(run.levelIndex);
-  const spawned = spawnDueWaves(base, def, NO_CARRY);
-  return { run, def, state: spawned.state, carry: spawned.carry, turnBase: spawned.state };
+  return { run, def, state: LevelLoader.load(run.levelIndex, seed + run.levelIndex) };
 }
 
 /**
- * Обрабатывает итог хода: копит счётчики, проверяет исход уровня,
- * спавнит волны следующего хода или переводит забег дальше.
- *
- * endResult — результат endTurn. actionEvents — события действий игрока за ход
- * (ком, сугроб, толчок, снеговик), которые тоже могут убить мышь.
- * Если outcome === 'advance', вызывающий код открывает следующий уровень через openLevel.
+ * Обрабатывает события шагов tick: копит счётчики и проверяет исход уровня.
+ * Пока уровень идёт, возвращает 'playing'. При победе/поражении переводит забег дальше:
+ * 'advance' — открыть следующий уровень через openLevel, 'finished' — забег закончен.
  */
-export function applyTurn(
+export function applyTick(
   session: LevelSession,
-  endResult: { state: GameState; events: GameEvent[] },
-  actionEvents: readonly GameEvent[] = [],
+  events: readonly GameEvent[],
   onFinished: (run: RunState) => void = noopFinished,
-): AppliedTurn {
+): AppliedTick {
   if (session.run.status !== 'running') return { session, outcome: 'finished' };
 
-  const run1 = recordEvents(session.run, session.turnBase, [...actionEvents, ...endResult.events]);
-  const result = evaluateLevel(endResult.state, session.def);
+  const run1 = recordEvents(session.run, events);
+  const result = evaluateLevel(session.state, session.def);
 
   if (result === 'playing') {
-    const spawned = spawnDueWaves(endResult.state, session.def, session.carry);
-    return {
-      session: { ...session, run: run1, state: spawned.state, carry: spawned.carry, turnBase: spawned.state },
-      outcome: 'playing',
-    };
+    return { session: { ...session, run: run1 }, outcome: 'playing' };
   }
 
-  const run2 = finishLevel(run1, endResult.state, result, onFinished);
-  return {
-    session: { ...session, run: run2, state: endResult.state },
-    outcome: run2.status === 'running' ? 'advance' : 'finished',
-  };
+  const run2 = finishLevel(run1, session.state, result, onFinished);
+  return { session: { ...session, run: run2 }, outcome: run2.status === 'running' ? 'advance' : 'finished' };
 }
-

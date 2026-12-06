@@ -29,7 +29,7 @@ export class KingBar extends Phaser.GameObjects.Container {
     this.label = scene.add
       .text(38, 17, t('hud.king'), {
         fontFamily: typography.fontFamily,
-        fontSize: '13px',
+        fontSize: '16px',
         fontStyle: 'bold',
         color: '#fce7f3',
       })
@@ -40,7 +40,7 @@ export class KingBar extends Phaser.GameObjects.Container {
     this.hpText = scene.add
       .text(306, 17, '', {
         fontFamily: typography.bodyFontFamily,
-        fontSize: '13px',
+        fontSize: '16px',
         fontStyle: 'bold',
         color: '#fde68a',
       })
