@@ -4,7 +4,6 @@ import { musicForLevel, SFX_KEYS, type SfxKey } from '../audio/keys';
 import balance from '../data/balance.json';
 import { buildSnowdrift, placeSnowman, pushToIce, rollSnowball, type ActionResult } from '../game/actions';
 import type { Dir } from '../game/Grid';
-import { getLevelDef } from '../game/LevelLoader';
 import { faceTarget } from '../game/Nutcracker';
 import { applyTurn, onRunFinished, openLevel, startRun, type LevelSession, type RunState } from '../game/RunState';
 import { endTurn, type TurnResult } from '../game/TurnManager';
@@ -47,6 +46,8 @@ import { TutorialHints, type TutorialActionResult } from '../ui/TutorialHints';
 import { keyboardCommand, moveCursor } from '../ui/input/keyboard';
 import { finishGesture, updateGesture, type DirectionVector, type Gesture } from '../ui/input/gesture';
 import { deferTouchEndCleanup } from '../ui/input/touchEndCleanup';
+import { DEFEAT, ENDING, levelStory } from '../ui/storyFlow';
+import type { ResultSceneData } from './ResultScene';
 
 // Мировые слои сцены. Внутри unitLayer юниты и Щелкунчик сортируются по x + y.
 const DEPTH_TILES = 0;
@@ -596,11 +597,9 @@ export class GameScene extends Phaser.Scene {
         transitionWithSnow(
           this,
           () => {
-            this.scene.restart({
-              run: next,
-              inputLock: true,
-              storyAfter: this.session.def.storyAfter,
-              storyBefore: getLevelDef(next.levelIndex).storyBefore,
+            this.scene.start('IntroScene', {
+              keys: levelStory(this.session.def.storyAfter),
+              destination: { scene: 'GameScene', run: next, inputLock: true },
             });
           },
           this.uiCamera,
@@ -634,11 +633,15 @@ export class GameScene extends Phaser.Scene {
             this.scene.start('MenuScene');
             return;
           }
-          this.scene.start('ResultScene', {
+          const result: ResultSceneData = {
             status: finish.status,
             score: finish.score,
             record: finish.record,
             recordsResult: finish.recordsResult,
+          };
+          this.scene.start('IntroScene', {
+            keys: won ? ENDING : DEFEAT,
+            destination: { scene: 'ResultScene', result },
           });
         },
         this.uiCamera,

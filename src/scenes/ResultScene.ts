@@ -5,6 +5,7 @@ import { startRun } from '../game/RunState';
 import { subscribeLanguage, t } from '../i18n/i18n';
 import type { AddRecordResult, RecordEntry } from '../storage/records';
 import { Button } from '../ui/Button';
+import { PROLOGUE } from '../ui/storyFlow';
 import { cssColor } from '../ui/easter/minerMouse';
 import { RecordsTable } from '../ui/RecordsTable';
 import { SnowEffects } from '../ui/SnowEffects';
@@ -97,7 +98,10 @@ export class ResultScene extends Phaser.Scene {
     const replay = new Button(this, { x: 460, y: 585, text: '', onClick: () => {
       if (starting) return;
       starting = true;
-      transitionWithSnow(this, () => this.scene.start('GameScene', { run: startRun() }));
+      transitionWithSnow(this, () => {
+        const run = startRun();
+        this.scene.start('IntroScene', { keys: PROLOGUE, destination: { scene: 'GameScene', run } });
+      });
     } });
     const menu = new Button(this, { x: 820, y: 585, text: '', onClick: () => {
       if (starting) return;

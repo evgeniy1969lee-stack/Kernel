@@ -1,4 +1,5 @@
 {
+  "story.skip": "Esc — skip",
   "controls.title": "Controls",
   "controls.cursor": "WASD / Arrows — move the cursor between cells. The Nutcracker stays in place.",
   "controls.action": "1–4 — select action",
