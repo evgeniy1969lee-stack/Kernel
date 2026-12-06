@@ -97,6 +97,13 @@ export class NutcrackerView {
     this.applyFacingVisual();
   }
 
+  /** Покадровое перемещение (дробные координаты клетки): без сброса анимаций тела. */
+  moveTo(tile: Pos): void {
+    this.basePos = this.toWorld(tile);
+    this.container.setPosition(this.basePos.x, this.basePos.y);
+    this.container.setDepth(isoDepth(tile, 6));
+  }
+
   /** Поворачивает спрайт по направлению взгляда. */
   setFacing(facing: Facing): void {
     this.facing = facing;

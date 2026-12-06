@@ -26,6 +26,34 @@ const TOTAL_LEVELS = levelsData.length;
  *   колокольчиками и подвесной пергаментной табличкой «✦ ХОД N ✦»;
  * - справа: заснеженный переключатель KZ | RU | EN с активной бордовой плашкой (кнопка Паузы стыкуется рядом).
  */
+/** Сердце-иконка: две дуги и остриё, обводка и блик. size — ширина в пикселях. */
+export function drawHeart(g: Phaser.GameObjects.Graphics, cx: number, cy: number, size: number, filled: boolean, warn = false): void {
+  const r = size * 0.27;
+  const draw = (fill: number, alpha: number): void => {
+    g.fillStyle(fill, alpha);
+    g.fillCircle(cx - r, cy - r * 0.5, r);
+    g.fillCircle(cx + r, cy - r * 0.5, r);
+    g.fillTriangle(cx - r * 1.95, cy - r * 0.2, cx + r * 1.95, cy - r * 0.2, cx, cy + size * 0.5);
+  };
+  draw(0x1b0c10, 1);
+  if (filled) {
+    draw(warn ? 0xff3b4e : 0xe5384f, 1);
+    g.fillStyle(0xffd0d6, 0.85).fillCircle(cx - r * 1.1, cy - r * 0.9, r * 0.32);
+  } else {
+    draw(0x3a1815, 0.95);
+  }
+}
+
+/** Время уровня: остаток до лимита (M:SS) или прошедшее время. */
+export function timeLabel(state: GameState): string {
+  const limit = state.rules.timeLimitMs;
+  const ms = limit === null ? state.timeMs : Math.max(0, limit - state.timeMs);
+  const total = Math.ceil(ms / 1000);
+  const mm = Math.floor(total / 60);
+  const ss = String(total % 60).padStart(2, '0');
+  return `✦ ${t('hud.time').toUpperCase()} ${mm}:${ss} ✦`;
+}
+
 export class HUD extends Phaser.GameObjects.Container {
   private readonly barsChrome: Phaser.GameObjects.Graphics;
   private readonly healthSegments: Phaser.GameObjects.Graphics;
@@ -327,23 +355,16 @@ export class HUD extends Phaser.GameObjects.Container {
       ? Math.max(0, Math.min(totalHearts, Math.floor(state.hearts)))
       : 0;
 
-    const segStartX = 248;
-    const segY = 23;
-    const segW = 68;
-    const segH = 16;
-    const segGap = 8;
-
+    // Сердца-иконки на сетке 8 px: шаг 72, размер 32. На последнем сердце — пульс.
+    const heartStartX = 280;
+    const heartY = 32;
+    const heartStep = 72;
+    const lastHeart = filled === 1;
+    const pulse = lastHeart ? 1 + 0.18 * Math.sin(state.timeMs / 140) : 1;
     this.healthSegments.clear();
     for (let i = 0; i < totalHearts; i++) {
-      const sx = segStartX + i * (segW + segGap);
-      if (i < filled) {
-        this.healthSegments.fillStyle(0xf6c967, 1).fillRoundedRect(sx, segY, segW, segH, 5);
-        this.healthSegments.fillStyle(0xfff4c4, 0.82).fillRoundedRect(sx + 3, segY + 2, segW - 6, 6, 3);
-        this.healthSegments.lineStyle(1.5, 0xffe49e, 1).strokeRoundedRect(sx, segY, segW, segH, 5);
-      } else {
-        this.healthSegments.fillStyle(0x3a1815, 0.95).fillRoundedRect(sx, segY, segW, segH, 5);
-        this.healthSegments.lineStyle(1.5, 0x8f5b3c, 0.75).strokeRoundedRect(sx, segY, segW, segH, 5);
-      }
+      const cx = heartStartX + i * heartStep;
+      drawHeart(this.healthSegments, cx, heartY, i < filled ? (lastHeart ? 32 * pulse : 32) : 32, i < filled, lastHeart && i < filled);
     }
 
     // 2. Морозная полоса Снега + число X/8
@@ -370,7 +391,7 @@ export class HUD extends Phaser.GameObjects.Container {
     // 3. Герб Уровень / Очки + табличка Ход / Полоса Короля
     this.levelValue.setText(`${state.levelId}/${TOTAL_LEVELS}`);
     this.scoreValue.setText(String(runScore));
-    this.turnText.setText(`✦ ${t('hud.turn').toUpperCase()} ${state.turn} ✦`);
+    this.turnText.setText(timeLabel(state));
 
     const king = state.levelId === '5' ? state.units.find((u) => u.kind === 'mouseKing') : undefined;
     const showKing = king !== undefined;
@@ -413,7 +434,7 @@ export class HUD extends Phaser.GameObjects.Container {
     if (this.scoreLabel.width > 120) this.scoreLabel.setScale(120 / this.scoreLabel.width);
 
     if (this.lastState) {
-      this.turnText.setText(`✦ ${t('hud.turn').toUpperCase()} ${this.lastState.turn} ✦`);
+      this.turnText.setText(timeLabel(this.lastState));
     }
 
     this.drawLangChrome();

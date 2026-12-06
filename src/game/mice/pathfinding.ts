@@ -40,9 +40,9 @@ export function findNoraPositions(grid: Grid): Pos[] {
 }
 
 function isTileWalkable(tile: Tile, passThroughSnowdrifts: boolean): boolean {
-  if (!passThroughSnowdrifts && tile.snowdrift !== null) {
-    return false;
-  }
+  // Ёлка здесь не проходная: цель пути проверяется отдельно и пропускает эту проверку.
+  if (tile.kind === 'rock' || tile.kind === 'tree') return false;
+  if (!passThroughSnowdrifts && tile.snowdrift !== null) return false;
   return true;
 }
 

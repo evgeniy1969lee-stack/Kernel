@@ -4,15 +4,42 @@
     "gridWidth": 4,
     "gridHeight": 4,
     "tiles": [
-      { "x": 0, "y": 1, "kind": "tree" },
-      { "x": 2, "y": 1, "kind": "nora" },
-      { "x": 3, "y": 1, "kind": "ice" },
-      { "x": 2, "y": 2, "kind": "ice" }
+      {
+        "x": 0,
+        "y": 1,
+        "kind": "tree"
+      },
+      {
+        "x": 2,
+        "y": 1,
+        "kind": "nora"
+      },
+      {
+        "x": 3,
+        "y": 1,
+        "kind": "ice"
+      },
+      {
+        "x": 2,
+        "y": 2,
+        "kind": "ice"
+      }
     ],
-    "nutcracker": { "x": 1, "y": 1 },
-    "waves": [
-      { "turn": 1, "type": "mouse", "spawn": { "x": 2, "y": 1 } }
-    ],
+    "nutcracker": {
+      "x": 1,
+      "y": 1
+    },
+    "timeLimitSec": 60,
+    "spawn": {
+      "firstMs": 2000,
+      "intervalMs": 8000,
+      "minIntervalMs": 2500,
+      "accel": 0.88,
+      "count": 7,
+      "types": [
+        "mouse"
+      ]
+    },
     "storyBefore": "story.prologue.1",
     "storyAfter": "story.between.1"
   },
@@ -21,21 +48,77 @@
     "gridWidth": 6,
     "gridHeight": 6,
     "tiles": [
-      { "x": 0, "y": 2, "kind": "tree" },
-      { "x": 5, "y": 1, "kind": "nora" },
-      { "x": 5, "y": 4, "kind": "nora" },
-      { "x": 2, "y": 2, "kind": "ice" },
-      { "x": 3, "y": 1, "kind": "ice" },
-      { "x": 3, "y": 3, "kind": "ice" },
-      { "x": 4, "y": 2, "kind": "ice" },
-      { "x": 2, "y": 4, "kind": "ice" }
+      {
+        "x": 0,
+        "y": 2,
+        "kind": "tree"
+      },
+      {
+        "x": 5,
+        "y": 1,
+        "kind": "nora"
+      },
+      {
+        "x": 5,
+        "y": 4,
+        "kind": "nora"
+      },
+      {
+        "x": 2,
+        "y": 2,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 1,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "kind": "ice"
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "kind": "ice"
+      },
+      {
+        "x": 2,
+        "y": 4,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 2,
+        "kind": "rock"
+      },
+      {
+        "x": 2,
+        "y": 0,
+        "kind": "rock"
+      },
+      {
+        "x": 4,
+        "y": 4,
+        "kind": "rock"
+      }
     ],
-    "nutcracker": { "x": 1, "y": 2 },
-    "waves": [
-      { "turn": 1, "type": "mouse", "spawn": { "x": 5, "y": 1 } },
-      { "turn": 2, "type": "mouse", "spawn": { "x": 5, "y": 4 } },
-      { "turn": 4, "type": "mouse", "spawn": { "x": 5, "y": 1 } }
-    ],
+    "nutcracker": {
+      "x": 1,
+      "y": 2
+    },
+    "timeLimitSec": 60,
+    "spawn": {
+      "firstMs": 2000,
+      "intervalMs": 7000,
+      "minIntervalMs": 2500,
+      "accel": 0.88,
+      "count": 8,
+      "types": [
+        "mouse"
+      ]
+    },
     "storyBefore": null,
     "storyAfter": "story.between.2"
   },
@@ -44,26 +127,88 @@
     "gridWidth": 6,
     "gridHeight": 6,
     "tiles": [
-      { "x": 0, "y": 3, "kind": "tree" },
-      { "x": 5, "y": 0, "kind": "nora" },
-      { "x": 5, "y": 3, "kind": "nora" },
-      { "x": 5, "y": 5, "kind": "nora" },
-      { "x": 2, "y": 0, "kind": "warm" },
-      { "x": 3, "y": 0, "kind": "warm" },
-      { "x": 2, "y": 1, "kind": "warm" },
-      { "x": 3, "y": 1, "kind": "warm" },
-      { "x": 2, "y": 3, "kind": "ice" },
-      { "x": 3, "y": 4, "kind": "ice" },
-      { "x": 4, "y": 2, "kind": "ice" }
+      {
+        "x": 0,
+        "y": 3,
+        "kind": "tree"
+      },
+      {
+        "x": 5,
+        "y": 0,
+        "kind": "nora"
+      },
+      {
+        "x": 5,
+        "y": 3,
+        "kind": "nora"
+      },
+      {
+        "x": 5,
+        "y": 5,
+        "kind": "nora"
+      },
+      {
+        "x": 2,
+        "y": 0,
+        "kind": "warm"
+      },
+      {
+        "x": 3,
+        "y": 0,
+        "kind": "warm"
+      },
+      {
+        "x": 2,
+        "y": 1,
+        "kind": "warm"
+      },
+      {
+        "x": 3,
+        "y": 1,
+        "kind": "warm"
+      },
+      {
+        "x": 2,
+        "y": 3,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 4,
+        "kind": "ice"
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "kind": "rock"
+      },
+      {
+        "x": 2,
+        "y": 5,
+        "kind": "rock"
+      }
     ],
-    "nutcracker": { "x": 1, "y": 3 },
-    "waves": [
-      { "turn": 1, "type": "mouse", "spawn": { "x": 5, "y": 3 } },
-      { "turn": 1, "type": "candleMouse", "spawn": { "x": 5, "y": 0 } },
-      { "turn": 3, "type": "mouse", "spawn": { "x": 5, "y": 5 } },
-      { "turn": 4, "type": "candleMouse", "spawn": { "x": 5, "y": 3 } },
-      { "turn": 5, "type": "mouse", "spawn": { "x": 5, "y": 0 } }
-    ],
+    "nutcracker": {
+      "x": 1,
+      "y": 3
+    },
+    "timeLimitSec": 60,
+    "spawn": {
+      "firstMs": 2000,
+      "intervalMs": 7000,
+      "minIntervalMs": 2200,
+      "accel": 0.88,
+      "count": 9,
+      "types": [
+        "mouse",
+        "candleMouse"
+      ]
+    },
     "storyBefore": null,
     "storyAfter": "story.between.3",
     "minHeartsToWin": 2
@@ -73,28 +218,99 @@
     "gridWidth": 6,
     "gridHeight": 6,
     "tiles": [
-      { "x": 0, "y": 2, "kind": "tree" },
-      { "x": 5, "y": 0, "kind": "nora" },
-      { "x": 5, "y": 2, "kind": "nora" },
-      { "x": 5, "y": 5, "kind": "nora" },
-      { "x": 3, "y": 0, "kind": "warm" },
-      { "x": 4, "y": 0, "kind": "warm" },
-      { "x": 3, "y": 5, "kind": "warm" },
-      { "x": 2, "y": 1, "kind": "ice" },
-      { "x": 2, "y": 2, "kind": "ice" },
-      { "x": 2, "y": 3, "kind": "ice" },
-      { "x": 4, "y": 2, "kind": "ice" },
-      { "x": 3, "y": 3, "kind": "ice" }
+      {
+        "x": 0,
+        "y": 2,
+        "kind": "tree"
+      },
+      {
+        "x": 5,
+        "y": 0,
+        "kind": "nora"
+      },
+      {
+        "x": 5,
+        "y": 2,
+        "kind": "nora"
+      },
+      {
+        "x": 5,
+        "y": 5,
+        "kind": "nora"
+      },
+      {
+        "x": 3,
+        "y": 0,
+        "kind": "warm"
+      },
+      {
+        "x": 4,
+        "y": 0,
+        "kind": "warm"
+      },
+      {
+        "x": 3,
+        "y": 5,
+        "kind": "warm"
+      },
+      {
+        "x": 2,
+        "y": 1,
+        "kind": "ice"
+      },
+      {
+        "x": 2,
+        "y": 2,
+        "kind": "ice"
+      },
+      {
+        "x": 2,
+        "y": 3,
+        "kind": "ice"
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 2,
+        "kind": "rock"
+      },
+      {
+        "x": 4,
+        "y": 4,
+        "kind": "rock"
+      },
+      {
+        "x": 1,
+        "y": 5,
+        "kind": "rock"
+      }
     ],
-    "nutcracker": { "x": 1, "y": 2 },
-    "waves": [
-      { "turn": 1, "type": "minerMouse", "spawn": { "x": 5, "y": 2 } },
-      { "turn": 1, "type": "mouse", "spawn": { "x": 5, "y": 0 } },
-      { "turn": 2, "type": "candleMouse", "spawn": { "x": 5, "y": 5 } },
-      { "turn": 4, "type": "minerMouse", "spawn": { "x": 5, "y": 0 } },
-      { "turn": 5, "type": "candleMouse", "spawn": { "x": 5, "y": 2 } },
-      { "turn": 6, "type": "mouse", "spawn": { "x": 5, "y": 5 } }
-    ],
+    "nutcracker": {
+      "x": 1,
+      "y": 2
+    },
+    "timeLimitSec": 75,
+    "spawn": {
+      "firstMs": 2000,
+      "intervalMs": 6500,
+      "minIntervalMs": 2000,
+      "accel": 0.88,
+      "count": 12,
+      "types": [
+        "mouse",
+        "candleMouse",
+        "minerMouse"
+      ]
+    },
     "storyBefore": null,
     "storyAfter": "story.between.4"
   },
@@ -103,27 +319,118 @@
     "gridWidth": 7,
     "gridHeight": 7,
     "tiles": [
-      { "x": 0, "y": 3, "kind": "tree" },
-      { "x": 6, "y": 1, "kind": "nora" },
-      { "x": 6, "y": 3, "kind": "nora" },
-      { "x": 6, "y": 5, "kind": "nora" },
-      { "x": 3, "y": 0, "kind": "warm" },
-      { "x": 4, "y": 0, "kind": "warm" },
-      { "x": 3, "y": 1, "kind": "warm" },
-      { "x": 4, "y": 1, "kind": "warm" },
-      { "x": 2, "y": 3, "kind": "ice" },
-      { "x": 3, "y": 3, "kind": "ice" },
-      { "x": 4, "y": 3, "kind": "ice" },
-      { "x": 3, "y": 5, "kind": "ice" },
-      { "x": 4, "y": 4, "kind": "ice" }
+      {
+        "x": 0,
+        "y": 3,
+        "kind": "tree"
+      },
+      {
+        "x": 6,
+        "y": 1,
+        "kind": "nora"
+      },
+      {
+        "x": 6,
+        "y": 3,
+        "kind": "nora"
+      },
+      {
+        "x": 6,
+        "y": 5,
+        "kind": "nora"
+      },
+      {
+        "x": 3,
+        "y": 0,
+        "kind": "warm"
+      },
+      {
+        "x": 4,
+        "y": 0,
+        "kind": "warm"
+      },
+      {
+        "x": 3,
+        "y": 1,
+        "kind": "warm"
+      },
+      {
+        "x": 4,
+        "y": 1,
+        "kind": "warm"
+      },
+      {
+        "x": 2,
+        "y": 3,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "kind": "ice"
+      },
+      {
+        "x": 4,
+        "y": 3,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 5,
+        "kind": "ice"
+      },
+      {
+        "x": 4,
+        "y": 4,
+        "kind": "ice"
+      },
+      {
+        "x": 6,
+        "y": 2,
+        "kind": "ice"
+      },
+      {
+        "x": 6,
+        "y": 4,
+        "kind": "ice"
+      },
+      {
+        "x": 3,
+        "y": 2,
+        "kind": "rock"
+      },
+      {
+        "x": 4,
+        "y": 5,
+        "kind": "rock"
+      },
+      {
+        "x": 2,
+        "y": 6,
+        "kind": "rock"
+      }
     ],
-    "nutcracker": { "x": 1, "y": 3 },
-    "waves": [
-      { "turn": 1, "type": "mouseKing", "spawn": { "x": 6, "y": 3 } },
-      { "turn": 1, "type": "mouse", "spawn": { "x": 6, "y": 1 } },
-      { "turn": 2, "type": "candleMouse", "spawn": { "x": 6, "y": 5 } },
-      { "turn": 4, "type": "minerMouse", "spawn": { "x": 6, "y": 1 } }
-    ],
+    "nutcracker": {
+      "x": 1,
+      "y": 3
+    },
+    "timeLimitSec": 75,
+    "spawn": {
+      "firstMs": 6000,
+      "intervalMs": 9000,
+      "minIntervalMs": 5000,
+      "accel": 0.9,
+      "count": 4,
+      "types": [
+        "mouse",
+        "candleMouse",
+        "minerMouse"
+      ]
+    },
+    "king": {
+      "x": 6,
+      "y": 3
+    },
     "storyBefore": null,
     "storyAfter": "story.ending.1"
   }

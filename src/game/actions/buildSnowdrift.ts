@@ -1,29 +1,35 @@
-// Построить сугроб (задача C3). Блокирует пустую клетку, на тёплой тает за 2 хода.
-
+// Построить сугроб в радиусе range от Щелкунчика. Тает за meltMs только на тёплой клетке.
 import balance from '../../data/balance.json';
 import type { GameState, Pos } from '../types';
-import { type ActionResult, checkPaid, fail, unitAt } from './common';
+import { manhattan } from '../units';
+import { type ActionResult, fail, getNutcracker, pay, unavailableReason, unitAt } from './common';
 
-const COST = balance.actions.buildSnowdrift.cost;
-const MELT_TURNS = balance.actions.buildSnowdrift.meltTurns;
+const CFG = balance.actions.buildSnowdrift;
+
+/** Можно ли поставить сугроб/снеговика на клетку (форма поля, а не перезарядка). */
+export function isBuildable(state: GameState, pos: Pos, range: number): string | null {
+  const nut = getNutcracker(state);
+  if (!nut) return 'на поле нет Щелкунчика';
+  if (!state.grid.inBounds(pos.x, pos.y)) return 'клетка вне поля';
+  const d = manhattan(nut.pos, pos);
+  if (d < 1 || d > range) return 'слишком далеко';
+  const tile = state.grid.get(pos.x, pos.y);
+  if (tile.kind === 'tree' || tile.kind === 'rock' || tile.kind === 'nora') return 'здесь не построить';
+  if (tile.snowdrift) return 'здесь уже сугроб';
+  if (unitAt(state.units, pos)) return 'клетка занята';
+  return null;
+}
 
 export function buildSnowdrift(state: GameState, pos: Pos): ActionResult {
-  const blocked = checkPaid(state, COST);
-  if (blocked) return blocked;
-
-  if (!state.grid.inBounds(pos.x, pos.y)) return fail('клетка вне поля');
+  const reason = unavailableReason(state, 'buildSnowdrift');
+  if (reason) return fail(reason);
+  const bad = isBuildable(state, pos, CFG.range);
+  if (bad) return fail(bad);
   const tile = state.grid.get(pos.x, pos.y);
-  if (tile.kind === 'tree') return fail('на ёлку сугроб не ставится');
-  if (tile.kind === 'nora') return fail('в нору сугроб не ставится');
-  if (tile.snowdrift) return fail('здесь уже есть сугроб');
-  if (unitAt(state.units, pos)) return fail('клетка занята');
-
-  const meltTurnsLeft = tile.kind === 'warm' ? MELT_TURNS : null;
-  const grid = state.grid.set(pos.x, pos.y, { ...tile, snowdrift: { meltTurnsLeft } });
-
-  return {
-    ok: true,
-    state: { ...state, grid, snow: state.snow - COST, actionsUsedThisTurn: true },
-    events: [],
-  };
+  state.grid = state.grid.set(pos.x, pos.y, {
+    ...tile,
+    snowdrift: { meltMsLeft: tile.kind === 'warm' ? CFG.meltMs : null },
+  });
+  pay(state, 'buildSnowdrift');
+  return { ok: true, events: [{ type: 'built', pos: { ...pos } }] };
 }

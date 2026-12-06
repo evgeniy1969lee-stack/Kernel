@@ -90,5 +90,5 @@ export class Grid {
 }
 
 function defaultIsBlocked(tile: Tile): boolean {
-  return tile.snowdrift !== null || tile.kind === 'tree';
+  return tile.snowdrift !== null || tile.kind === 'tree' || tile.kind === 'rock';
 }

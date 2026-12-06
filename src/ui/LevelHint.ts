@@ -3,8 +3,9 @@ import { subscribeLanguage, t, type TranslationKey } from '../i18n/i18n';
 import { Button } from './Button';
 import { button, panel, spacing, typography } from './theme';
 
-// Подсказка цели и механики уровня. Первый уровень ведёт обучение (TutorialHints).
+// Подсказка цели и механики уровня (на каждом уровне, включая первый).
 const hintKeys: Record<string, TranslationKey> = {
+  '1': 'hint.level.1',
   '2': 'hint.level.2',
   '3': 'hint.level.3',
   '4': 'hint.level.4',

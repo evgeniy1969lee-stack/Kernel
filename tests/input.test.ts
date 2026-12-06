@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { keyboardCommand, moveCursor } from '../src/ui/input/keyboard';
+import { actionForKey, directionForKey, HeldKeys, isApplyKey } from '../src/ui/input/keyboard';
 import { finishGesture, movedPastThreshold, swipeDirection, updateGesture, SWIPE_THRESHOLD, type DirectionVector, type Gesture } from '../src/ui/input/gesture';
 import { isoLayoutFor, tileToScreen } from '../src/ui/iso';
 import { deferTouchEndCleanup } from '../src/ui/input/touchEndCleanup';
@@ -8,33 +8,34 @@ const event = (code: string, key = code, repeat = false) => ({ code, key, repeat
 
 describe('keyboard input', () => {
   it.each([
-    ['ArrowUp', 'KeyW', { x: 0, y: -1 }],
-    ['ArrowDown', 'KeyS', { x: 0, y: 1 }],
-    ['ArrowLeft', 'KeyA', { x: -1, y: 0 }],
-    ['ArrowRight', 'KeyD', { x: 1, y: 0 }],
-  ])('maps %s and %s to one grid step', (arrow, letter, delta) => {
-    expect(keyboardCommand(event(arrow))).toEqual({ type: 'move', delta });
-    expect(keyboardCommand(event(letter, 'ц'))).toEqual({ type: 'move', delta });
-    expect(keyboardCommand(event(letter, 'ә', true))).toEqual({ type: 'move', delta });
-    expect(moveCursor({ x: 2, y: 2 }, delta, 5, 5)).toEqual({ x: 2 + delta.x, y: 2 + delta.y });
+    ['ArrowUp', 'KeyW', { dx: 0, dy: -1 }],
+    ['ArrowDown', 'KeyS', { dx: 0, dy: 1 }],
+    ['ArrowLeft', 'KeyA', { dx: -1, dy: 0 }],
+    ['ArrowRight', 'KeyD', { dx: 1, dy: 0 }],
+  ])('maps %s and %s to a direction', (arrow, letter, dir) => {
+    expect(directionForKey(event(arrow))).toEqual(dir);
+    expect(directionForKey(event(letter, 'ц'))).toEqual(dir);
+    expect(directionForKey(event(letter, 'ә', true))).toEqual(dir);
   });
 
-  it.each(['Enter', 'NumpadEnter', 'Space'])('confirms once for %s', (code) => {
-    expect(keyboardCommand(event(code))).toEqual({ type: 'confirm' });
-    expect(keyboardCommand(event(code, code, true))).toBeNull();
+  it('maps 1-4 to actions and Space/Enter to apply', () => {
+    expect(['Digit1', 'Digit2', 'Digit3', 'Digit4'].map((c) => actionForKey(event(c)))).toEqual([
+      'rollSnowball', 'buildSnowdrift', 'pushToIce', 'placeSnowman',
+    ]);
+    for (const code of ['Space', 'Enter', 'NumpadEnter']) expect(isApplyKey(event(code))).toBe(true);
+    expect(isApplyKey(event('KeyQ', 'q'))).toBe(false);
+    expect(actionForKey(event('KeyQ', 'q'))).toBeNull();
   });
 
-  it('uses physical E for ending a turn and ignores repeats and unknown keys', () => {
-    expect(keyboardCommand(event('KeyE', 'у'))).toEqual({ type: 'endTurn' });
-    expect(keyboardCommand(event('KeyE', 'у', true))).toBeNull();
-    expect(keyboardCommand(event('KeyQ', 'q'))).toBeNull();
-  });
-
-  it('clamps all four grid edges', () => {
-    expect(moveCursor({ x: 0, y: 0 }, { x: -1, y: 0 }, 4, 3)).toEqual({ x: 0, y: 0 });
-    expect(moveCursor({ x: 0, y: 0 }, { x: 0, y: -1 }, 4, 3)).toEqual({ x: 0, y: 0 });
-    expect(moveCursor({ x: 3, y: 2 }, { x: 1, y: 0 }, 4, 3)).toEqual({ x: 3, y: 2 });
-    expect(moveCursor({ x: 3, y: 2 }, { x: 0, y: 1 }, 4, 3)).toEqual({ x: 3, y: 2 });
+  it('HeldKeys: last pressed held key wins, releasing falls back', () => {
+    const held = new HeldKeys();
+    held.press('KeyD');
+    held.press('KeyW');
+    expect(held.direction()).toEqual({ dx: 0, dy: -1 });
+    held.release('KeyW');
+    expect(held.direction()).toEqual({ dx: 1, dy: 0 });
+    held.release('KeyD');
+    expect(held.direction()).toBeNull();
   });
 });
 
