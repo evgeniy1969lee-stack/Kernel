@@ -6,10 +6,25 @@ import { isBlockedTile, samePos, unitAt } from '../units';
 
 export { isBlockedTile, samePos, unitAt };
 
-export type ActionResult = { ok: true; events: GameEvent[] } | { ok: false; reason: string };
+/** Код причины отказа: UI показывает короткий текст по коду (i18n `reason.<код>`). */
+export type FailCode =
+  | 'finished'
+  | 'cooldown'
+  | 'noSnow'
+  | 'limit'
+  | 'outOfField'
+  | 'blocked'
+  | 'occupied'
+  | 'tooFar'
+  | 'noMouse'
+  | 'noDirection'
+  | 'pushBlocked'
+  | 'noHero';
 
-export function fail(reason: string): ActionResult {
-  return { ok: false, reason };
+export type ActionResult = { ok: true; events: GameEvent[] } | { ok: false; code: FailCode; reason: string };
+
+export function fail(code: FailCode, reason: string = code): ActionResult {
+  return { ok: false, code, reason };
 }
 
 export function getNutcracker(state: GameState): Unit | undefined {
@@ -25,14 +40,12 @@ export function costOf(kind: ActionKind): number {
   return balance.actions[kind].cost;
 }
 
-/** Причина, по которой действие недоступно сейчас, или null, если готово. */
-export function unavailableReason(state: GameState, kind: ActionKind): string | null {
-  if (state.status !== 'playing') return 'уровень уже завершён';
-  if (state.cooldowns[kind] > 0) return 'перезарядка';
-  if (state.snow < costOf(kind)) return `не хватает снега: нужно ${costOf(kind)}, есть ${state.snow}`;
-  if (kind === 'placeSnowman' && state.snowmenPlaced >= balance.actions.placeSnowman.maxPerLevel) {
-    return `лимит снеговиков на уровень: ${balance.actions.placeSnowman.maxPerLevel}`;
-  }
+/** Код, по которому действие недоступно сейчас, или null, если готово. */
+export function unavailableCode(state: GameState, kind: ActionKind): FailCode | null {
+  if (state.status !== 'playing') return 'finished';
+  if (state.cooldowns[kind] > 0) return 'cooldown';
+  if (state.snow < costOf(kind)) return 'noSnow';
+  if (kind === 'placeSnowman' && state.snowmenPlaced >= balance.actions.placeSnowman.maxPerLevel) return 'limit';
   return null;
 }
 

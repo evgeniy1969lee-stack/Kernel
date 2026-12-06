@@ -2,26 +2,26 @@
 import balance from '../../data/balance.json';
 import type { GameEvent, GameState, Pos } from '../types';
 import { dirBetween, isEnemy, manhattan } from '../units';
-import { type ActionResult, fail, getNutcracker, isBlockedTile, pay, samePos, unavailableReason, unitAt } from './common';
+import { type ActionResult, fail, getNutcracker, isBlockedTile, pay, samePos, unavailableCode, unitAt } from './common';
 
 const STUN_MS = balance.actions.pushToIce.stunMs;
 const SLIDE_MS = 160;
 
 export function pushToIce(state: GameState, mousePos: Pos): ActionResult {
-  const reason = unavailableReason(state, 'pushToIce');
-  if (reason) return fail(reason);
+  const code = unavailableCode(state, 'pushToIce');
+  if (code) return fail(code);
   const nut = getNutcracker(state);
-  if (!nut) return fail('на поле нет Щелкунчика');
-  if (manhattan(nut.pos, mousePos) !== 1) return fail('толкать можно только соседнюю мышь');
+  if (!nut) return fail('noHero');
+  if (manhattan(nut.pos, mousePos) !== 1) return fail('tooFar');
   const mouse = state.units.find((u) => isEnemy(u.kind) && samePos(u.pos, mousePos));
-  if (!mouse) return fail('на этой клетке нет мыши');
+  if (!mouse) return fail('noMouse');
 
   const dir = dirBetween(nut.pos, mousePos);
   const to: Pos = { x: mouse.pos.x + dir.dx, y: mouse.pos.y + dir.dy };
-  if (!state.grid.inBounds(to.x, to.y)) return fail('мышь упрётся в край поля');
+  if (!state.grid.inBounds(to.x, to.y)) return fail('pushBlocked');
   const tile = state.grid.get(to.x, to.y);
-  if (isBlockedTile(tile)) return fail('за мышью препятствие');
-  if (unitAt(state.units, to)) return fail('за мышью другой юнит');
+  if (isBlockedTile(tile)) return fail('pushBlocked');
+  if (unitAt(state.units, to)) return fail('pushBlocked');
 
   const from = { ...mouse.pos };
   mouse.pos = to;

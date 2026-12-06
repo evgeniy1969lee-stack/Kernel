@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/data/balance.json';
 import { actionAt, buildSnowdrift, placeSnowman, pushToIce, rollSnowball } from '../src/game/actions';
-import { getHero, HERO_STEP_MS, setHeroDir, setHeroTarget } from '../src/game/hero';
+import { getHero, HERO_REPEAT_MS, HERO_STEP_MS, nudgeHero, setHeroTarget } from '../src/game/hero';
 import { findShortestPath } from '../src/game/mice/pathfinding';
 import { advance, TICK_MS, tick } from '../src/game/tick';
 import type { GameEvent, GameState } from '../src/game/types';
@@ -11,6 +11,14 @@ function run(state: GameState, ms: number): GameEvent[] {
   const events: GameEvent[] = [];
   for (let t = 0; t < ms; t += TICK_MS) events.push(...tick(state, TICK_MS));
   return events;
+}
+
+/** Удержание WASD: шаг ставится в очередь каждые HERO_REPEAT_MS. */
+function walk(state: GameState, dir: { dx: -1 | 0 | 1; dy: -1 | 0 | 1 }, ms: number): void {
+  for (let t = 0; t < ms; t += TICK_MS) {
+    if (t % HERO_REPEAT_MS === 0) nudgeHero(state, dir);
+    tick(state, TICK_MS);
+  }
 }
 
 describe('tick: время и ресурсы', () => {
@@ -46,15 +54,25 @@ describe('tick: время и ресурсы', () => {
 describe('tick: Щелкунчик', () => {
   it('идёт 3 клетки в секунду', () => {
     const s = withKing(world({ gridWidth: 8, gridHeight: 3, nutcracker: { x: 1, y: 0 } }));
-    setHeroDir(s, { dx: 1, dy: 0 });
-    run(s, 1000);
+    walk(s, { dx: 1, dy: 0 }, 1000);
     expect(getHero(s)!.pos.x).toBeGreaterThanOrEqual(4);
     expect(getHero(s)!.pos.x).toBeLessThanOrEqual(5);
   });
 
+  it('одно нажатие — один шаг, удержание повторяет шаг каждые 0,25 с', () => {
+    const s = withKing(world({ gridWidth: 10, nutcracker: { x: 1, y: 0 } }));
+    nudgeHero(s, { dx: 1, dy: 0 });
+    run(s, 2000);
+    expect(getHero(s)!.pos).toEqual({ x: 2, y: 0 });
+    expect(HERO_REPEAT_MS).toBe(250);
+    const h = withKing(world({ gridWidth: 10, nutcracker: { x: 1, y: 0 } }));
+    walk(h, { dx: 1, dy: 0 }, 1000);
+    expect(getHero(h)!.pos.x).toBeGreaterThanOrEqual(4);
+  });
+
   it('движение плавное: между клетками прогресс шага растёт по тикам', () => {
     const s = withKing(world());
-    setHeroDir(s, { dx: 1, dy: 0 });
+    nudgeHero(s, { dx: 1, dy: 0 });
     tick(s);
     const hero = getHero(s)!;
     expect(hero.pos).toEqual({ x: 2, y: 0 });
@@ -67,26 +85,22 @@ describe('tick: Щелкунчик', () => {
 
   it('не входит в камень, сугроб, снеговика, ёлку и занятую клетку', () => {
     const s = withKing(world({}, [{ x: 2, y: 0, kind: 'rock' }]));
-    setHeroDir(s, { dx: 1, dy: 0 });
-    run(s, 1000);
+    walk(s, { dx: 1, dy: 0 }, 1000);
     expect(getHero(s)!.pos).toEqual({ x: 1, y: 0 });
 
     const t2 = withKing(world({ nutcracker: { x: 1, y: 0 } }));
     addUnit(t2, 'snowman', { x: 2, y: 0 });
-    setHeroDir(t2, { dx: 1, dy: 0 });
-    run(t2, 1000);
+    walk(t2, { dx: 1, dy: 0 }, 1000);
     expect(getHero(t2)!.pos).toEqual({ x: 1, y: 0 });
 
     const t3 = withKing(world({ nutcracker: { x: 1, y: 1 } }));
-    setHeroDir(t3, { dx: -1, dy: 0 }); // слева ёлка (0,1)
-    run(t3, 1000);
+    walk(t3, { dx: -1, dy: 0 }, 1000); // слева ёлка (0,1)
     expect(getHero(t3)!.pos).toEqual({ x: 1, y: 1 });
 
     const t4 = withKing(world({ nutcracker: { x: 1, y: 0 } }));
     addUnit(t4, 'mouse', { x: 2, y: 0 });
     t4.units.find((u) => u.kind === 'mouse')!.stunned = 99999;
-    setHeroDir(t4, { dx: 1, dy: 0 });
-    run(t4, 1000);
+    walk(t4, { dx: 1, dy: 0 }, 1000);
     expect(getHero(t4)!.pos).toEqual({ x: 1, y: 0 });
   });
 
@@ -192,10 +206,9 @@ describe('tick: действия и перезарядки', () => {
     expect(s.units.some((u) => u.id === m.id)).toBe(false);
   });
 
-  it('actionAt: ком только по прямой', () => {
+  it('actionAt: ком летит по оси, выбранной прицелом', () => {
     const s = withKing(world());
-    expect(actionAt(s, 'rollSnowball', { x: 3, y: 1 }).ok).toBe(false);
-    expect(actionAt(s, 'rollSnowball', { x: 3, y: 0 }).ok).toBe(true);
+    expect(actionAt(s, 'rollSnowball', { x: 3, y: 1 }).ok).toBe(true);
   });
 });
 
@@ -220,11 +233,11 @@ describe('tick: сугробы и таяние', () => {
 });
 
 describe('tick: мыши', () => {
-  it('обычная идёт 1 клетка/с, шахтёрская 2 клетки/с', () => {
+  it('обычная идёт 0,5 клетки/с, шахтёрская 1 клетка/с', () => {
     const s = withKing(world({ gridWidth: 12, nutcracker: { x: 1, y: 0 } }, [{ x: 11, y: 2, kind: 'nora' }]));
     const a = addUnit(s, 'mouse', { x: 8, y: 2 }, 5);
     const b = addUnit(s, 'minerMouse', { x: 8, y: 0 }, 5);
-    run(s, 2000);
+    run(s, 4000);
     const stepsA = Math.abs(8 - a.pos.x) + Math.abs(a.pos.y - 2);
     const stepsB = Math.abs(8 - b.pos.x) + Math.abs(b.pos.y - 0);
     expect(stepsA).toBeGreaterThanOrEqual(2);
@@ -284,7 +297,7 @@ describe('tick: мыши', () => {
   it('лёд: мышь, зашедшая на лёд, оглушена 2 с', () => {
     const s = withKing(world({}, [{ x: 3, y: 1, kind: 'ice' }]));
     const m = addUnit(s, 'mouse', { x: 4, y: 1 });
-    const events = run(s, 1100);
+    const events = run(s, 2200);
     expect(events.some((e) => e.type === 'stunned' && e.unitId === m.id && e.ms === 2000)).toBe(true);
   });
 
@@ -330,11 +343,11 @@ describe('tick: спавн по таймеру и Король', () => {
     expect(s.status).toBe('won');
   });
 
-  it('Король призывает мышь каждые 10 с; оглушённый не призывает', () => {
+  it('Король призывает мышь каждые 14 с; оглушённый не призывает', () => {
     const s = world({ king: { x: 5, y: 1 } }, [{ x: 5, y: 0, kind: 'nora' }]);
     s.rules = { ...s.rules, winOn: 'king' };
     const noMice = (): number => s.units.filter((u) => u.kind === 'mouse').length;
-    const events = run(s, 9900);
+    const events = run(s, 13900);
     expect(events.some((e) => e.type === 'summon')).toBe(false);
     run(s, 200);
     expect(noMice()).toBe(1);
@@ -373,7 +386,48 @@ describe('tick: спавн по таймеру и Король', () => {
     const s3 = world({ king: { x: 5, y: 1 } });
     s3.hearts = 1;
     addUnit(s3, 'mouse', { x: 1, y: 1 });
-    run(s3, 1200);
+    run(s3, 2200);
     expect(s3.status).toBe('lost');
+  });
+});
+
+describe('прицел и защита от ошибок', () => {
+  it('ком летит по оси к клетке-прицелу (по большей оси)', () => {
+    const s = withKing(world({ nutcracker: { x: 2, y: 1 } }));
+    expect(actionAt(s, 'rollSnowball', { x: 5, y: 2 }).ok).toBe(true);
+    expect(s.units.find((u) => u.kind === 'snowball')!.dir).toEqual({ dx: 1, dy: 0 });
+    const t = withKing(world({ nutcracker: { x: 2, y: 1 } }));
+    expect(actionAt(t, 'rollSnowball', { x: 2, y: 1 })).toMatchObject({ ok: false, code: 'noDirection' });
+  });
+
+  it('отказ даёт код причины: вне поля, препятствие, занято, нет снега, перезарядка', () => {
+    const s = withKing(world({ nutcracker: { x: 2, y: 1 } }, [{ x: 3, y: 1, kind: 'rock' }]));
+    s.snow = 8;
+    expect(actionAt(s, 'buildSnowdrift', { x: 9, y: 9 })).toMatchObject({ ok: false, code: 'outOfField' });
+    expect(actionAt(s, 'buildSnowdrift', { x: 3, y: 1 })).toMatchObject({ ok: false, code: 'blocked' });
+    addUnit(s, 'mouse', { x: 2, y: 0 });
+    expect(actionAt(s, 'placeSnowman', { x: 2, y: 0 })).toMatchObject({ ok: false, code: 'occupied' });
+    s.snow = 0;
+    expect(actionAt(s, 'buildSnowdrift', { x: 1, y: 1 })).toMatchObject({ ok: false, code: 'noSnow' });
+    s.snow = 8;
+    expect(actionAt(s, 'buildSnowdrift', { x: 1, y: 1 }).ok).toBe(true);
+    expect(actionAt(s, 'buildSnowdrift', { x: 1, y: 2 })).toMatchObject({ ok: false, code: 'cooldown' });
+  });
+
+  it('быстрые повторы не тратят снег дважды', () => {
+    const s = withKing(world());
+    s.snow = 5;
+    actionAt(s, 'rollSnowball', { x: 4, y: 0 });
+    actionAt(s, 'rollSnowball', { x: 4, y: 0 });
+    actionAt(s, 'rollSnowball', { x: 4, y: 0 });
+    expect(s.snow).toBe(4);
+    expect(s.units.filter((u) => u.kind === 'snowball')).toHaveLength(1);
+  });
+
+  it('медленные мыши: обычная 0,5, шахтёрская 1 клетка/с', () => {
+    expect(balance.mice.normal.cellsPerSecond).toBe(0.5);
+    expect(balance.mice.candle.cellsPerSecond).toBe(0.5);
+    expect(balance.mice.miner.cellsPerSecond).toBe(1);
+    expect(balance.king.summonEveryMs).toBe(14000);
   });
 });
