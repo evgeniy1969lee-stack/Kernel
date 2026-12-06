@@ -17,6 +17,9 @@ export interface ButtonConfig {
 
 type ButtonState = keyof typeof theme.states;
 
+/** 44 px на экране при масштабе FIT на телефоне в альбоме (844 / 1280 ≈ 0,66) = 68 логических px. */
+export const MIN_TOUCH_TARGET = 68;
+
 export class Button extends Phaser.GameObjects.Container {
   private readonly background: Phaser.GameObjects.Graphics;
   private readonly label: Phaser.GameObjects.Text;
@@ -25,6 +28,7 @@ export class Button extends Phaser.GameObjects.Container {
   private enabled = true;
   private hovered = false;
   private pressedPointer: number | null = null;
+  private initialized = false;
 
   constructor(scene: Phaser.Scene, config: ButtonConfig) {
     super(scene, config.x, config.y);
@@ -43,7 +47,13 @@ export class Button extends Phaser.GameObjects.Container {
 
     this.add([this.background, this.label]);
     this.setSize(width, height);
-    this.setInteractive(new Phaser.Geom.Rectangle(0, 0, width, height), Phaser.Geom.Rectangle.Contains);
+    // Зона нажатия не меньше MIN_TOUCH_TARGET (44 px на экране телефона 844×390 при масштабе FIT ≈ 0,66).
+    const hitW = Math.max(width, MIN_TOUCH_TARGET);
+    const hitH = Math.max(height, MIN_TOUCH_TARGET);
+    this.setInteractive(
+      new Phaser.Geom.Rectangle(-(hitW - width) / 2, -(hitH - height) / 2, hitW, hitH),
+      Phaser.Geom.Rectangle.Contains,
+    );
     this.on('pointerover', this.handleOver, this);
     this.on('pointerout', this.handleOut, this);
     this.on('pointerdown', this.handleDown, this);
@@ -54,6 +64,7 @@ export class Button extends Phaser.GameObjects.Container {
 
     this.fitText();
     this.setEnabled(config.enabled ?? true);
+    this.initialized = true;
   }
 
   setText(text: string): this {
@@ -63,6 +74,9 @@ export class Button extends Phaser.GameObjects.Container {
   }
 
   setEnabled(enabled: boolean): this {
+    // Панель вызывает это каждый кадр: повтор того же состояния не должен сбрасывать нажатие,
+    // иначе тап на телефоне (дольше одного кадра) терялся и кнопка не срабатывала.
+    if (this.initialized && enabled === this.enabled) return this;
     this.enabled = enabled;
     this.pressedPointer = null;
     this.hovered = false;

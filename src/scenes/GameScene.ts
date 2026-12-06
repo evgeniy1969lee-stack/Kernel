@@ -195,6 +195,10 @@ export class GameScene extends Phaser.Scene {
 
   init(data?: { run?: RunState; inputLock?: boolean }): void {
     this.session = openLevel(data?.run ?? startRun());
+    // Узкий экран (телефон): мыши медленнее на 20%.
+    if (window.innerWidth < balance.mice.smallScreenWidthPx) {
+      this.session.state.mouseSpeedScale = balance.mice.smallScreenSpeedMultiplier;
+    }
     this.targets = [];
     this.inputEnabled = true;
     this.transitioning = false;

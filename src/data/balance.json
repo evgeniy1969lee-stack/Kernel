@@ -52,7 +52,9 @@
       "cellsPerSecond": 1
     },
     "breakDriftMs": 2000,
-    "iceStunMs": 2000
+    "iceStunMs": 2000,
+    "smallScreenSpeedMultiplier": 0.8,
+    "smallScreenWidthPx": 900
   },
   "king": {
     "hp": 5,
