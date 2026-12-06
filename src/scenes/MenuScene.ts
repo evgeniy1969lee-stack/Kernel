@@ -141,6 +141,8 @@ export class MenuScene extends Phaser.Scene {
         }),
     );
     const menuButtons = [play, rules, sound, ...languageButtons];
+    const rulesWidth = 1120;
+    const columnWidth = (rulesWidth - modal.padding * 3) / 2;
 
     const backdrop = this.add
       .rectangle(centerX, centerY, width, height, modal.backdrop, modal.backdropAlpha)
@@ -149,16 +151,16 @@ export class MenuScene extends Phaser.Scene {
     frame.fillStyle(panel.fill, 0.97);
     frame.lineStyle(panel.borderWidth, panel.border, 1);
     frame.fillRoundedRect(
-      centerX - modal.width / 2,
+      centerX - rulesWidth / 2,
       centerY - modal.maxHeight / 2,
-      modal.width,
+      rulesWidth,
       modal.maxHeight,
       panel.radius,
     );
     frame.strokeRoundedRect(
-      centerX - modal.width / 2,
+      centerX - rulesWidth / 2,
       centerY - modal.maxHeight / 2,
-      modal.width,
+      rulesWidth,
       modal.maxHeight,
       panel.radius,
     );
@@ -173,21 +175,28 @@ export class MenuScene extends Phaser.Scene {
     const ruleKeys: TranslationKey[] = ['ruleGoal', 'ruleTurn', 'ruleSnow', 'ruleIce', 'ruleHeat'];
     const ruleTexts = ruleKeys.map((key, index) =>
       this.add
-        .text(centerX - modal.width / 2 + modal.padding, 175 + index * 72, t(key), {
+        .text(centerX - rulesWidth / 2 + modal.padding, 175 + index * 72, t(key), {
           fontFamily: typography.bodyFontFamily,
           fontSize: '20px',
           color: typography.color,
-          wordWrap: { width: modal.width - modal.padding * 2 },
+          wordWrap: { width: columnWidth },
         })
         .setDepth(602),
     );
+    const controlKeys: TranslationKey[] = ['controls.title', 'controls.cursor', 'controls.action', 'controls.confirm', 'controls.endTurn', 'controls.pause', 'controls.swipe', 'controls.tap'];
+    const controlTexts = controlKeys.map((key, index) => this.add.text(centerX + modal.padding / 2, 175, t(key), {
+      fontFamily: typography.bodyFontFamily,
+      fontSize: index === 0 ? '24px' : '20px',
+      color: typography.color,
+      wordWrap: { width: columnWidth },
+    }).setDepth(602));
     const close = new Button(this, {
       x: centerX,
       y: 610,
       text: '',
       onClick: () => setModalVisible(false),
     }).setDepth(603);
-    const modalObjects = [backdrop, frame, rulesTitle, ...ruleTexts, close];
+    const modalObjects = [backdrop, frame, rulesTitle, ...ruleTexts, ...controlTexts, close];
 
     function setModalVisible(visible: boolean): void {
       for (const item of menuButtons) item.setEnabled(!visible);
@@ -203,7 +212,16 @@ export class MenuScene extends Phaser.Scene {
       sound.setText(t(audioManager.isMuted() ? 'soundOff' : 'soundOn'));
       languageLabel.setText(t('language'));
       rulesTitle.setText(t('rulesTitle'));
-      ruleTexts.forEach((text, index) => text.setText(t(ruleKeys[index])));
+      let ruleY = 175;
+      ruleTexts.forEach((text, index) => {
+        text.setText(t(ruleKeys[index])).setY(ruleY);
+        ruleY += text.height + 16;
+      });
+      let controlY = 175;
+      controlTexts.forEach((text, index) => {
+        text.setText(t(controlKeys[index])).setY(controlY);
+        controlY += text.height + (index === 0 || index === 5 ? 14 : 7);
+      });
       close.setText(t('close'));
       const active = languageButtons[languages.indexOf(getLanguage())];
       languageHighlight.clear();

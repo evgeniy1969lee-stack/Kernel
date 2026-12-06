@@ -96,6 +96,10 @@ export class TutorialHints {
     return this.active && !this.completed && !this.destroyed ? this.steps[this.index] : null;
   }
 
+  confirmCompletion(): void {
+    this.finish();
+  }
+
   onActionSelected(action: ActionKind | null): void {
     if (!this.canAdvance()) return;
     const step = this.steps[this.index];
