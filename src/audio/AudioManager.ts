@@ -13,6 +13,10 @@ export interface PlayableSound {
 
 export interface SoundManagerLike {
   mute: boolean;
+  /** Контекст Phaser WebAudio (есть не у всех менеджеров). */
+  context?: { state: string; resume(): Promise<void> };
+  /** Разблокировка Phaser (WebAudio/HTML5), если есть. */
+  unlock?(): void;
   play(key: string, extra?: { volume?: number; loop?: boolean }): boolean | void;
   add(key: string, config?: { volume?: number; loop?: boolean }): PlayableSound;
   get?(key: string): PlayableSound | null;
@@ -70,6 +74,51 @@ export class AudioManager {
     } catch {
       // Игнорируем ошибку в приватном режиме браузера
     }
+  }
+
+  /**
+   * Возобновляет аудио после первого жеста игрока: браузеры держат AudioContext в 'suspended'
+   * до pointerdown/keydown/touchend. Обработчики одноразовые: снимаются, когда все контексты
+   * (наш синтезатор и Phaser) запущены. Возвращает функцию отписки.
+   */
+  unlockOnGesture(target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>): () => void {
+    const events = ['pointerdown', 'keydown', 'touchend'] as const;
+    let busy = false;
+    const remove = (): void => {
+      for (const name of events) target.removeEventListener(name, handler, true);
+    };
+    const handler = (): void => {
+      if (busy) return;
+      busy = true;
+      void this.resumeContexts()
+        .then((running) => {
+          if (running) remove();
+        })
+        .finally(() => {
+          busy = false;
+        });
+    };
+    for (const name of events) target.addEventListener(name, handler, true);
+    return remove;
+  }
+
+  /** Возобновляет контексты. true — все запущены. */
+  async resumeContexts(): Promise<boolean> {
+    let running = true;
+    try {
+      this.sound?.unlock?.();
+      const ctx = this.sound?.context;
+      if (ctx && ctx.state === 'suspended') await ctx.resume();
+      if (ctx && ctx.state !== 'running') running = false;
+    } catch {
+      running = false;
+    }
+    try {
+      if (this.synth.resume && !(await this.synth.resume())) running = false;
+    } catch {
+      running = false;
+    }
+    return running;
   }
 
   /** Подключает Phaser SoundManager (например, `scene.sound`). */

@@ -11,6 +11,8 @@ export const MOUSE_SFX_MIN_GAP_MS: Record<MouseSfx, number> = { step: 140, squea
 
 export interface MouseSynth {
   play(kind: MouseSfx, volume: number): void;
+  /** Создаёт контекст (если нужно) и возобновляет его. Вызывать из обработчика жеста игрока. */
+  resume?(): Promise<boolean>;
 }
 
 type AudioContextCtor = new () => AudioContext;
@@ -46,6 +48,20 @@ export class WebAudioMouseSynth implements MouseSynth {
     }
     this.noise = buffer;
     return buffer;
+  }
+
+  /** true, если контекст запущен (running). */
+  async resume(): Promise<boolean> {
+    const ctx = this.context();
+    if (!ctx) return true; // WebAudio нет: ждать нечего
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        return false;
+      }
+    }
+    return ctx.state === 'running';
   }
 
   play(kind: MouseSfx, volume: number): void {

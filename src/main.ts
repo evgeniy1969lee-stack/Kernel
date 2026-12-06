@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { audioManager } from './audio/AudioManager';
 import { BootScene } from './scenes/BootScene';
 import { MenuScene } from './scenes/MenuScene';
 import { IntroScene } from './scenes/IntroScene';
@@ -19,3 +20,6 @@ const config: Phaser.Types.Core.GameConfig = {
 };
 
 new Phaser.Game(config);
+
+// Браузер держит AudioContext в suspended до первого жеста: возобновляем на pointerdown/keydown (один раз).
+audioManager.unlockOnGesture(window);
