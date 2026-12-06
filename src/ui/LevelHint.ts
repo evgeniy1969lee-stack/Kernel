@@ -18,7 +18,7 @@ const depth = 900;
 const x = 980;
 const y = 355;
 const width = 296;
-const HINT_AUTO_HIDE_MS = 12000;
+const HINT_AUTO_HIDE_MS = 8000;
 
 export class LevelHint {
   private readonly frame: Phaser.GameObjects.Graphics;
@@ -55,7 +55,7 @@ export class LevelHint {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
     scene.events.once(Phaser.Scenes.Events.DESTROY, this.destroy, this);
     this.refresh();
-    // Через 12 секунд подсказка сворачивается сама, чтобы не мешать полю.
+    // Через 8 секунд подсказка сворачивается сама, чтобы не мешать полю.
     scene.time.delayedCall(HINT_AUTO_HIDE_MS, () => {
       if (this.destroyed || !this.expanded) return;
       this.expanded = false;

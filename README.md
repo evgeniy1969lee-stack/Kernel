@@ -98,6 +98,7 @@ npm run preview  # локальный предпросмотр собранно�
 | `public/audio/sfx/victory.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
 | `public/audio/sfx/defeat.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
 | `public/audio/sfx/ui_click.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
+| Звуки мышей: шаг, писк, скольжение (`src/audio/mouseSfx.ts`) | Команда проекта Kernel | CC0 | Процедурный, собственный: генерируются кодом через WebAudio, внешних файлов нет; громкость 35% от звуков действий |
 | `public/audio/sfx/stun.wav` | Команда проекта Kernel | CC0 | Оригинальный процедурный синтез (PCM WAV) |
 | Процедурный UI, 3D-тайлы и частицы (`src/ui/TileView.ts`, `ornateChrome.ts`, `SnowEffects.ts`, `PauseShieldButton.ts`) | Команда проекта Kernel | MIT / Original | Оригинальный код команды (Phaser Graphics) |
 | `public/assets/bg/room_bg.png`, `menu_bg.png` | Google Gemini Image Generation (Antigravity) + ресайз/оптимизация команды Kernel | Google Generative AI Terms (свободное использование вывода; оригинальная работа в рамках хакатона) | https://ai.google.dev/gemini-api/terms |

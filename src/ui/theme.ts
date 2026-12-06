@@ -19,7 +19,7 @@ export const typography = {
   bodyFontFamily: 'Arial, "DejaVu Sans", sans-serif',
   color: '#F4E8D0',
   mutedColor: '#D1C0A5',
-  disabledColor: '#C1B4A4',
+  disabledColor: '#DDD2C4',
   sizes: {
     small: 18,
     body: 24,

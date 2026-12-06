@@ -6,6 +6,9 @@ import { createMinerMouseTexture, lampSpec, cssColor, MINER_MOUSE_KEY, MINER_MOU
 import ru from '../src/i18n/ru/story.json';
 import kz from '../src/i18n/kz/story.json';
 import en from '../src/i18n/en/story.json';
+import uiRu from '../src/i18n/ru/ui.json';
+import uiKz from '../src/i18n/kz/ui.json';
+import uiEn from '../src/i18n/en/ui.json';
 
 // Phaser в тестах не нужен: функции создания текстур принимают минимальный
 // объект сцены, а холст имитируется записывающим контекстом (без DOM).
@@ -125,12 +128,13 @@ describe('мышь-шахтёр: лампа и текстура', () => {
   });
 });
 
-describe('фраза результата easterEgg.result', () => {
+describe('фраза результата easter.result (ui.json, не story.json)', () => {
   it.each([
-    ['ru', ru, 'Снег растаял, но ёлка устояла'],
-    ['kz', kz, 'Қар еріді, бірақ шырша аман қалды'],
-    ['en', en, 'The snow melted, but the tree stood tall'],
-  ])('%s: ключ есть и непустой', (_lang, story, expected) => {
-    expect((story as Record<string, string>)['easterEgg.result']).toBe(expected);
+    ['ru', uiRu, ru, 'Снег растаял, но ёлка устояла'],
+    ['kz', uiKz, kz, 'Қар еріді, бірақ шырша аман қалды'],
+    ['en', uiEn, en, 'The snow melted, but the tree stood tall'],
+  ])('%s: ключ в ui.json, дубля в story.json нет', (_lang, ui, story, expected) => {
+    expect((ui as Record<string, string>)['easter.result']).toBe(expected);
+    expect(Object.keys(story)).not.toContain('easterEgg.result');
   });
 });

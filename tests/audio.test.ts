@@ -9,6 +9,7 @@ import {
   type StorageLike,
 } from '../src/audio/AudioManager';
 import { MUSIC_KEYS, SFX_KEYS, musicForLevel } from '../src/audio/keys';
+import { MOUSE_SFX_VOLUME } from '../src/audio/mouseSfx';
 
 function createMemoryStorage(): StorageLike & { store: Map<string, string> } {
   const store = new Map<string, string>();
@@ -141,5 +142,28 @@ describe('AudioManager (D6)', () => {
     expect(musicForLevel(3)).toBe(MUSIC_KEYS.levelFairy);
     expect(musicForLevel(4)).toBe(MUSIC_KEYS.levelWaltz);
     expect(musicForLevel(5)).toBe(MUSIC_KEYS.boss);
+  });
+});
+
+describe('звуки мышей (процедурные)', () => {
+  it('идут через AudioManager, тише действий, с паузой между повторами', () => {
+    const play = vi.fn();
+    const manager = new AudioManager(null, createMemoryStorage(), { play });
+    manager.playMouseSfx('step', 1000);
+    manager.playMouseSfx('step', 1050); // слишком рано
+    manager.playMouseSfx('step', 1200);
+    manager.playMouseSfx('squeak', 1200);
+    expect(play.mock.calls.map((c) => c[0])).toEqual(['step', 'step', 'squeak']);
+    expect(MOUSE_SFX_VOLUME).toBeLessThan(SFX_VOLUME);
+    expect(play.mock.calls[0]![1]).toBe(MOUSE_SFX_VOLUME);
+  });
+
+  it('при mute звуков мышей нет', () => {
+    const play = vi.fn();
+    const manager = new AudioManager(null, createMemoryStorage(), { play });
+    manager.setMuted(true);
+    manager.playMouseSfx('slide', 5000);
+    expect(play).not.toHaveBeenCalled();
+    expect(MUSIC_VOLUME).toBe(0.3);
   });
 });
