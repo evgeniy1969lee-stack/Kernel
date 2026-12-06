@@ -4,6 +4,7 @@ import { MUSIC_KEYS } from '../audio/keys';
 import { startRun } from '../game/RunState';
 import { getLanguage, setLanguage, subscribeLanguage, t, type Language, type TranslationKey } from '../i18n/i18n';
 import { Button } from '../ui/Button';
+import { PROLOGUE } from '../ui/storyFlow';
 import {
   drawBowAndBells,
   drawIcicles,
@@ -87,7 +88,8 @@ export class MenuScene extends Phaser.Scene {
         if (starting) return;
         starting = true;
         transitionWithSnow(this, () => {
-          this.scene.start('GameScene', { run: startRun() });
+          const run = startRun();
+          this.scene.start('IntroScene', { keys: PROLOGUE, destination: { scene: 'GameScene', run } });
         });
       },
     });
