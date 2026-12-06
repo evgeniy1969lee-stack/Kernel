@@ -26,7 +26,8 @@ export class LevelHint {
   private readonly toggle: Button;
   private readonly unsubscribe: () => void;
   private readonly key: TranslationKey | undefined;
-  private expanded = true;
+  /** На узком экране (телефон) подсказка по умолчанию свёрнута: не перекрывает поле. */
+  private expanded = typeof window === 'undefined' || window.innerWidth >= 900;
   private destroyed = false;
 
   constructor(private readonly scene: Phaser.Scene, levelId: string) {
