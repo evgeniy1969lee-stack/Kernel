@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { minTextSize } from './layout';
 import { audioManager } from '../audio/AudioManager';
 import { SFX_KEYS } from '../audio/keys';
 import { drawSnowCap } from './ornateChrome';
@@ -25,7 +26,7 @@ export class PauseShieldButton extends Phaser.GameObjects.Container {
     this.label = scene.add
       .text(0, 17, text.toUpperCase(), {
         fontFamily: typography.fontFamily,
-        fontSize: '14px',
+        fontSize: `${minTextSize(14)}px`,
         fontStyle: 'bold',
         color: '#f8ebd0',
       })

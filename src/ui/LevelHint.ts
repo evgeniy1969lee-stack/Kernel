@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { minTextSize } from './layout';
 import { subscribeLanguage, t, type TranslationKey } from '../i18n/i18n';
 import { Button } from './Button';
 import { button, panel, spacing, typography } from './theme';
@@ -26,7 +27,8 @@ export class LevelHint {
   private readonly toggle: Button;
   private readonly unsubscribe: () => void;
   private readonly key: TranslationKey | undefined;
-  private expanded = true;
+  /** На узком экране (телефон) подсказка по умолчанию свёрнута: не перекрывает поле. */
+  private expanded = typeof window === 'undefined' || window.innerWidth >= 900;
   private destroyed = false;
 
   constructor(private readonly scene: Phaser.Scene, levelId: string) {
@@ -34,7 +36,7 @@ export class LevelHint {
     this.frame = scene.add.graphics().setScrollFactor(0).setDepth(depth);
     this.label = scene.add.text(x + spacing.md, y + spacing.md, '', {
       fontFamily: typography.bodyFontFamily,
-      fontSize: '20px',
+      fontSize: `${minTextSize(20)}px`,
       color: typography.color,
       wordWrap: { width: width - 2 * spacing.md },
     }).setScrollFactor(0).setDepth(depth + 1);

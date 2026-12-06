@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { USE_RESIZE_SCALE } from './ui/viewport';
 import { audioManager } from './audio/AudioManager';
 import { BootScene } from './scenes/BootScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -13,7 +14,7 @@ const config: Phaser.Types.Core.GameConfig = {
   height: 720,
   backgroundColor: '#132238',
   scale: {
-    mode: Phaser.Scale.FIT,
+    mode: USE_RESIZE_SCALE ? Phaser.Scale.RESIZE : Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   scene: [BootScene, MenuScene, IntroScene, GameScene, ResultScene],

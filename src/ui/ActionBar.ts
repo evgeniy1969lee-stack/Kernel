@@ -9,6 +9,8 @@ import {
   ACTION_BUTTON_STEP,
   ACTION_BUTTON_WIDTH,
   ACTION_BUTTON_Y,
+  minTextSize,
+  narrowScreen,
 } from './layout';
 import { TEXTURE_KEYS } from './sprites/animationKeys';
 import { button as buttonTheme, colors, typography } from './theme';
@@ -99,7 +101,7 @@ export class ActionBar extends Phaser.GameObjects.Container {
 
     const textStyle = {
       fontFamily: typography.bodyFontFamily,
-      fontSize: '15px',
+      fontSize: `${minTextSize(15)}px`,
       fontStyle: 'bold',
       color: typography.color,
     };
@@ -127,7 +129,7 @@ export class ActionBar extends Phaser.GameObjects.Container {
       }
 
       // Одна строка «❄ стоимость · перезарядка»: 21 px, на телефоне 844×390 это ≥ 14 px.
-      const cost = scene.add.text(x, 676, '', { ...textStyle, fontSize: '21px', color: '#bae6fd' }).setOrigin(0.5, 0);
+      const cost = scene.add.text(x, 676, '', { ...textStyle, fontSize: `${minTextSize(21)}px`, color: '#bae6fd' }).setOrigin(0.5, 0);
 
       this.buttons.push(button);
       this.icons.push(icon);
@@ -243,7 +245,7 @@ export class ActionBar extends Phaser.GameObjects.Container {
     if (this.destroyed) return;
     this.applyButton.setText(t('actions.apply'));
     actions.forEach((action, index) => {
-      this.buttons[index].setText(`[${index + 1}] ${t(`actions.${action}`)}`);
+      this.buttons[index].setText(narrowScreen() ? t(`actions.${action}`) : `[${index + 1}] ${t(`actions.${action}`)}`);
       this.costs[index].setText(`❄ ${balance.actions[action].cost}  ·  ${(balance.actions[action].cooldownMs / 1000).toFixed(0)} ${t('actions.sec')}${action === 'placeSnowman' ? `  ·  ${this.snowmenPlaced}/${balance.actions.placeSnowman.maxPerLevel}` : ''}`);
     });
   }

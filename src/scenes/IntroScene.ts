@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { minTextSize } from '../ui/layout';
 import { subscribeLanguage, t } from '../i18n/i18n';
 import { storyText } from '../i18n/story';
 import { Button } from '../ui/Button';
@@ -25,11 +26,11 @@ export class IntroScene extends Phaser.Scene {
       .fillStyle(panel.fill, 0.96).fillRoundedRect(70, 130, 1140, 450, panel.radius)
       .lineStyle(3, panel.border).strokeRoundedRect(70, 130, 1140, 450, panel.radius);
     const text = this.add.text(640, 290, '', {
-      fontFamily: typography.fontFamily, fontSize: '38px', color: typography.color,
+      fontFamily: typography.fontFamily, fontSize: `${minTextSize(38)}px`, color: typography.color,
       align: 'center', wordWrap: { width: 1000 },
     }).setOrigin(0.5);
     const hint = this.add.text(640, 535, '', {
-      fontFamily: typography.bodyFontFamily, fontSize: '20px', color: typography.mutedColor,
+      fontFamily: typography.bodyFontFamily, fontSize: `${minTextSize(20)}px`, color: typography.mutedColor,
     }).setOrigin(0.5);
     const button = new Button(this, { x: 640, y: 465, text: '', onClick: () => advance(false) });
 

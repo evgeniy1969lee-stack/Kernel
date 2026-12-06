@@ -98,3 +98,34 @@ export function tileCenter(pos: Pos, layout: Layout): { x: number; y: number } {
     y: offsetY + pos.y * tileSize + tileSize / 2,
   };
 }
+
+/** Минимальный размер текста на экране телефона, px. */
+export const MIN_TEXT_PX = 14;
+/** Экран уже этого значения (px окна) считается узким (телефон). */
+export const NARROW_SCREEN_PX = 900;
+
+/** Коэффициент масштаба FIT: во сколько раз логический холст 1280×720 уменьшен в окне. */
+export function fitScale(windowWidth: number, windowHeight: number): number {
+  return Math.min(windowWidth / SCREEN_WIDTH, windowHeight / SCREEN_HEIGHT);
+}
+
+function currentWindow(): { w: number; h: number } | null {
+  const g = globalThis as { innerWidth?: number; innerHeight?: number };
+  return typeof g.innerWidth === 'number' && typeof g.innerHeight === 'number' ? { w: g.innerWidth, h: g.innerHeight } : null;
+}
+
+/**
+ * Размер текста в логических px. На узком экране (< 900 px) текст на экране не меньше MIN_TEXT_PX:
+ * логический размер = MIN_TEXT_PX / масштаб FIT (на 844×390 это 22 px). На широком возвращает px как есть.
+ * windowSize можно передать явно (тесты); по умолчанию берётся окно браузера.
+ */
+export function minTextSize(px: number, windowSize: { w: number; h: number } | null = currentWindow()): number {
+  if (!windowSize || windowSize.w >= NARROW_SCREEN_PX) return px;
+  const scale = fitScale(windowSize.w, windowSize.h);
+  return Math.max(px, Math.ceil(MIN_TEXT_PX / scale));
+}
+
+/** Узкий экран (телефон): окно уже NARROW_SCREEN_PX. */
+export function narrowScreen(windowSize: { w: number; h: number } | null = currentWindow()): boolean {
+  return windowSize !== null && windowSize.w < NARROW_SCREEN_PX;
+}

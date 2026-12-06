@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>Щелкунчик: Всё решает снег</title>
     <style>
@@ -17,6 +17,38 @@
         overflow: hidden;
         width: 100%;
         height: 100%;
+      }
+
+      /* Адресная строка мобильных браузеров: высота по видимой области, а не по максимальной. */
+      @supports (height: 100dvh) {
+        html,
+        body,
+        #app {
+          height: 100dvh;
+        }
+      }
+
+      /* Поля вокруг холста (FIT при другом соотношении сторон) заливаются размытой комнатой,
+         а не чёрным: игра визуально занимает весь экран. */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: -5%;
+        z-index: -1;
+        background: #0d1b2a url("assets/bg/room_bg.png") center / cover no-repeat;
+        filter: blur(14px) brightness(1.05) saturate(1.1);
+      }
+
+      /* Холст центрируется Phaser; отступы под вырез/жестовую панель. */
+      body {
+        background: transparent;
+      }
+
+      #app {
+        box-sizing: border-box;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
+        background: transparent;
       }
 
       /* Касания по полю не должны прокручивать, масштабировать или открывать меню. */

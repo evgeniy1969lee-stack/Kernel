@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { minTextSize } from './layout';
 import balance from '../data/balance.json';
 import type { Unit } from '../game/types';
 import { t } from '../i18n/i18n';
@@ -29,7 +30,7 @@ export class KingBar extends Phaser.GameObjects.Container {
     this.label = scene.add
       .text(38, 17, t('hud.king'), {
         fontFamily: typography.fontFamily,
-        fontSize: '16px',
+        fontSize: `${minTextSize(16)}px`,
         fontStyle: 'bold',
         color: '#fce7f3',
       })
@@ -40,7 +41,7 @@ export class KingBar extends Phaser.GameObjects.Container {
     this.hpText = scene.add
       .text(306, 17, '', {
         fontFamily: typography.bodyFontFamily,
-        fontSize: '16px',
+        fontSize: `${minTextSize(16)}px`,
         fontStyle: 'bold',
         color: '#fde68a',
       })
