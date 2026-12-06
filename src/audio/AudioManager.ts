@@ -1,4 +1,5 @@
 import { MUSIC_KEYS, type MusicKey, type SfxKey } from './keys';
+import { MOUSE_SFX_MIN_GAP_MS, MOUSE_SFX_VOLUME, WebAudioMouseSynth, type MouseSfx, type MouseSynth } from './mouseSfx';
 
 export const MUSIC_VOLUME = 0.3;
 export const SFX_VOLUME = 1.0;
@@ -43,8 +44,11 @@ export class AudioManager {
   private muted: boolean;
   private currentMusicKey: MusicKey | null = null;
   private currentMusicTrack: PlayableSound | null = null;
+  private readonly synth: MouseSynth;
+  private readonly lastMouseSfxAt = new Map<MouseSfx, number>();
 
-  constructor(sound?: SoundManagerLike | null, storage?: StorageLike | null) {
+  constructor(sound?: SoundManagerLike | null, storage?: StorageLike | null, synth?: MouseSynth) {
+    this.synth = synth ?? new WebAudioMouseSynth();
     this.storage = storage === undefined ? getDefaultStorage() : storage;
     this.muted = this.readMutedFromStorage();
     if (sound) {
@@ -81,6 +85,22 @@ export class AudioManager {
       this.sound.play(key, { volume: SFX_VOLUME });
     } catch {
       // Не ломаем игру, если конкретный ключ ещё не загружен
+    }
+  }
+
+  /**
+   * Звук мыши (шаг, писк, скольжение): процедурный, тише действий, с паузой между повторами.
+   * nowMs — время вызова в мс (для тестов; по умолчанию performance.now()).
+   */
+  playMouseSfx(kind: MouseSfx, nowMs: number = globalThis.performance?.now() ?? Date.now()): void {
+    if (this.muted) return;
+    const last = this.lastMouseSfxAt.get(kind);
+    if (last !== undefined && nowMs - last < MOUSE_SFX_MIN_GAP_MS[kind]) return;
+    this.lastMouseSfxAt.set(kind, nowMs);
+    try {
+      this.synth.play(kind, MOUSE_SFX_VOLUME);
+    } catch {
+      // Звук не должен ломать игру
     }
   }
 

@@ -8,7 +8,7 @@ import type { Facing } from '../game/Nutcracker';
 import { applyTick, onRunFinished, openLevel, startRun, type LevelSession, type RunState } from '../game/RunState';
 import { advance } from '../game/tick';
 import type { ActionKind, GameEvent, GameState, Pos, Unit } from '../game/types';
-import { isEnemy, manhattan, samePos } from '../game/units';
+import { isEnemy, isMouseUnit, manhattan, samePos } from '../game/units';
 import { subscribeLanguage, t, type TranslationKey } from '../i18n/i18n';
 import balance from '../data/balance.json';
 import { addRecord } from '../storage/records';
@@ -102,6 +102,7 @@ export class GameScene extends Phaser.Scene {
   private accumulatorMs = 0;
   private pendingEvents: GameEvent[] = [];
   private trailMs: Map<string, number> = new Map();
+  private lastStep: Map<string, string> = new Map();
   private inputEnabled = true;
   private transitioning = false;
   private outcomeHandled = false;
@@ -207,6 +208,7 @@ export class GameScene extends Phaser.Scene {
     this.accumulatorMs = 0;
     this.pendingEvents = [];
     this.trailMs = new Map();
+    this.lastStep = new Map();
     this.lastGrid = null;
     this.marksAt = 0;
     this.paused = false;
@@ -743,15 +745,26 @@ export class GameScene extends Phaser.Scene {
       const rp = renderPosOf(unit);
       view.place(unit, this.isoLayout, rp, timeMs);
       if (unit.kind === 'snowball') this.emitTrail(unit, rp, timeMs);
+      else if (isMouseUnit(unit.kind)) this.stepSound(unit);
     }
     for (const [id, view] of this.unitViews.entries()) {
       if (!alive.has(id)) {
         this.unitViews.delete(id);
         this.trailMs.delete(id);
+        this.lastStep.delete(id);
         view.playDeath();
       }
     }
     this.unitLayer.sort('depth');
+  }
+
+  /** Шаг мыши: один звук на начало каждого шага (а не на каждый кадр). */
+  private stepSound(unit: Unit): void {
+    if (!unit.move) return;
+    const key = `${unit.move.from.x},${unit.move.from.y}>${unit.pos.x},${unit.pos.y}`;
+    if (this.lastStep.get(unit.id) === key) return;
+    this.lastStep.set(unit.id, key);
+    audioManager.playMouseSfx('step');
   }
 
   /** След у кома: редкие мелкие вспышки снега (частиц немного, до 200 одновременно). */
@@ -784,6 +797,7 @@ export class GameScene extends Phaser.Scene {
           const isKing = ev.kind === 'mouseKing';
           const isDouble = isKing && ev.damage >= 2;
           this.snowEffects.playSnowBurst(at, 14);
+          audioManager.playMouseSfx('squeak');
           this.unitViews.get(ev.unitId)?.playHit(isDouble);
           if (isKing) {
             this.cameraCtrl.shake(4, 150);
@@ -791,6 +805,9 @@ export class GameScene extends Phaser.Scene {
           }
           break;
         }
+        case 'stunned':
+          audioManager.playMouseSfx('slide');
+          break;
         case 'snowballImpact':
           this.snowEffects.playSnowBurst(this.screenOf(ev.pos), 8);
           break;
