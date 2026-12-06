@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: '/Kernel/',
+  // Pages: '/Kernel/'. Для APK (Capacitor) сборка с VITE_BASE=./
+  base: process.env.VITE_BASE ?? '/Kernel/',
 });
