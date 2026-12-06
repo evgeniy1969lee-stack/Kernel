@@ -1,3 +1,4 @@
+import { fitScale, minTextSize } from '../src/ui/layout';
 import { describe, it, expect } from 'vitest';
 import { FIELD_AREA, layoutFor, tileAt, tileCenter } from '../src/ui/layout';
 
@@ -105,5 +106,18 @@ describe('tileCenter ↔ tileAt', () => {
         expect(tileAt(c.x, c.y, l)).toEqual({ x, y });
       }
     }
+  });
+});
+
+describe('minTextSize: текст не меньше 14 px на экране телефона', () => {
+  it('на широком экране возвращает размер как есть', () => {
+    expect(minTextSize(13, { w: 1280, h: 720 })).toBe(13);
+    expect(minTextSize(13, null)).toBe(13);
+  });
+  it('на 844×390 (масштаб ≈ 0,54 по высоте) увеличивает до 14 px на экране', () => {
+    const size = { w: 844, h: 390 };
+    const scale = fitScale(size.w, size.h);
+    for (const px of [13, 16, 18]) expect(minTextSize(px, size) * scale).toBeGreaterThanOrEqual(14);
+    expect(minTextSize(40, size)).toBe(40);
   });
 });

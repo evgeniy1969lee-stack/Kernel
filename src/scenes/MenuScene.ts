@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { minTextSize } from '../ui/layout';
 import { audioManager } from '../audio/AudioManager';
 import { MUSIC_KEYS } from '../audio/keys';
 import { startRun } from '../game/RunState';
@@ -179,7 +180,7 @@ export class MenuScene extends Phaser.Scene {
       this.add
         .text(centerX - rulesWidth / 2 + modal.padding, 175 + index * 72, t(key), {
           fontFamily: typography.bodyFontFamily,
-          fontSize: '20px',
+          fontSize: `${minTextSize(20)}px`,
           color: typography.color,
           wordWrap: { width: columnWidth },
         })

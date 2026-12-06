@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { minTextSize } from './layout';
 import balance from '../data/balance.json';
 import levelsData from '../data/levels.json';
 import type { GameState } from '../game/types';
@@ -92,7 +93,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.heartsLabel = scene.add
       .text(156, 31, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '16px',
+        fontSize: `${minTextSize(16)}px`,
         fontStyle: 'bold',
         color: '#f8ead0',
         stroke: '#2a0b10',
@@ -103,7 +104,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.snowLabel = scene.add
       .text(134, 71, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '16px',
+        fontSize: `${minTextSize(16)}px`,
         fontStyle: 'bold',
         color: '#e8f7ff',
         stroke: '#0d2036',
@@ -114,7 +115,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.snowValue = scene.add
       .text(548, 71, '', {
         fontFamily: typography.bodyFontFamily,
-        fontSize: '18px',
+        fontSize: `${minTextSize(18)}px`,
         fontStyle: 'bold',
         color: '#dff6ff',
         stroke: '#0c2138',
@@ -129,7 +130,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.levelLabel = scene.add
       .text(680, 30, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '16px',
+        fontSize: `${minTextSize(16)}px`,
         fontStyle: 'bold',
         color: '#e8d4ad',
       })
@@ -138,7 +139,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.levelValue = scene.add
       .text(680, 54, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '25px',
+        fontSize: `${minTextSize(25)}px`,
         fontStyle: 'bold',
         color: '#fff6e2',
         stroke: '#1d100a',
@@ -149,7 +150,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.scoreLabel = scene.add
       .text(832, 30, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '16px',
+        fontSize: `${minTextSize(16)}px`,
         fontStyle: 'bold',
         color: '#e8d4ad',
       })
@@ -158,7 +159,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.scoreValue = scene.add
       .text(832, 54, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '25px',
+        fontSize: `${minTextSize(25)}px`,
         fontStyle: 'bold',
         color: '#ffd978',
         stroke: '#1d100a',
@@ -171,7 +172,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.turnText = scene.add
       .text(756, 98, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '21px',
+        fontSize: `${minTextSize(21)}px`,
         fontStyle: 'bold',
         color: '#341d11',
       })
@@ -189,7 +190,7 @@ export class HUD extends Phaser.GameObjects.Container {
       const txt = scene.add
         .text(lx, 50, lang.toUpperCase(), {
           fontFamily: typography.fontFamily,
-          fontSize: '17px',
+          fontSize: `${minTextSize(17)}px`,
           fontStyle: 'bold',
           color: '#e6eef7',
         })

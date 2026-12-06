@@ -31,6 +31,7 @@ import { UnitView } from '../ui/sprites/UnitView';
 import { DEFEAT, ENDING, levelStory } from '../ui/storyFlow';
 import type { ResultSceneData } from './ResultScene';
 import { typography } from '../ui/theme';
+import { getViewport } from '../ui/viewport';
 import { TileView } from '../ui/TileView';
 import { playSnowFadeIn, transitionWithSnow } from '../ui/transitions';
 
@@ -228,7 +229,8 @@ export class GameScene extends Phaser.Scene {
 
     // Двойная камера: main — мировой вид с зумом/слежением/тряской, uiCamera — статичный HUD.
     this.cameraCtrl = new CameraController(this, 1.0);
-    this.uiCamera = this.cameras.add(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    const viewport = getViewport(this);
+    this.uiCamera = this.cameras.add(0, 0, viewport.width, viewport.height);
     this.uiCamera.setScroll(0, 0).setZoom(1);
 
     this.roomBackdrop = new RoomBackdrop(this);
