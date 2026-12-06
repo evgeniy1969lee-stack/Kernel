@@ -17,7 +17,8 @@ const hintKeys: Record<string, TranslationKey> = {
 const depth = 900;
 const x = 980;
 const y = 355;
-const width = 282;
+const width = 296;
+const HINT_AUTO_HIDE_MS = 12000;
 
 export class LevelHint {
   private readonly frame: Phaser.GameObjects.Graphics;
@@ -33,7 +34,7 @@ export class LevelHint {
     this.frame = scene.add.graphics().setScrollFactor(0).setDepth(depth);
     this.label = scene.add.text(x + spacing.md, y + spacing.md, '', {
       fontFamily: typography.bodyFontFamily,
-      fontSize: '16px',
+      fontSize: '20px',
       color: typography.color,
       wordWrap: { width: width - 2 * spacing.md },
     }).setScrollFactor(0).setDepth(depth + 1);
@@ -54,6 +55,12 @@ export class LevelHint {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
     scene.events.once(Phaser.Scenes.Events.DESTROY, this.destroy, this);
     this.refresh();
+    // Через 12 секунд подсказка сворачивается сама, чтобы не мешать полю.
+    scene.time.delayedCall(HINT_AUTO_HIDE_MS, () => {
+      if (this.destroyed || !this.expanded) return;
+      this.expanded = false;
+      this.refresh();
+    });
   }
 
   destroy(): void {

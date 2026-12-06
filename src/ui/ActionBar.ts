@@ -42,7 +42,6 @@ export class ActionBar extends Phaser.GameObjects.Container {
   private readonly buttons: Button[] = [];
   private readonly icons: Array<Phaser.GameObjects.Image | null> = [];
   private readonly costs: Phaser.GameObjects.Text[] = [];
-  private readonly details: Phaser.GameObjects.Text[] = [];
   private readonly highlight: Phaser.GameObjects.Graphics;
   private readonly rings: Phaser.GameObjects.Graphics;
   private cooldownFraction: Record<ActionKind, number> = { rollSnowball: 0, buildSnowdrift: 0, pushToIce: 0, placeSnowman: 0 };
@@ -127,14 +126,13 @@ export class ActionBar extends Phaser.GameObjects.Container {
           .setDisplaySize(48, 48);
       }
 
-      const cost = scene.add.text(x, 673, '', { ...textStyle, fontSize: '14px', color: '#bae6fd' }).setOrigin(0.5, 0);
-      const detail = scene.add.text(x, 691, '', { ...textStyle, fontSize: '13px', color: '#fde68a' }).setOrigin(0.5, 0);
+      // Одна строка «❄ стоимость · перезарядка»: 21 px, на телефоне 844×390 это ≥ 14 px.
+      const cost = scene.add.text(x, 676, '', { ...textStyle, fontSize: '21px', color: '#bae6fd' }).setOrigin(0.5, 0);
 
       this.buttons.push(button);
       this.icons.push(icon);
       this.costs.push(cost);
-      this.details.push(detail);
-      this.add(icon ? [button, icon, cost, detail] : [button, cost, detail]);
+      this.add(icon ? [button, icon, cost] : [button, cost]);
     });
 
     this.applyButton = new Button(scene, {
@@ -178,11 +176,6 @@ export class ActionBar extends Phaser.GameObjects.Container {
     this.snowmenPlaced = availability.snowmenPlaced;
     this.refreshEnabled();
     this.refreshText();
-  }
-
-  /** Переключает выбор действия (клавиши 1–4). */
-  toggle(action: ActionKind): void {
-    this.select(action);
   }
 
   /** Clear the selection after an action is applied or cancelled by the scene. */
@@ -251,12 +244,7 @@ export class ActionBar extends Phaser.GameObjects.Container {
     this.applyButton.setText(t('actions.apply'));
     actions.forEach((action, index) => {
       this.buttons[index].setText(`[${index + 1}] ${t(`actions.${action}`)}`);
-      this.costs[index].setText(`❄ ${t('actions.snow')}: ${balance.actions[action].cost}`);
-      const detail =
-        action === 'placeSnowman'
-          ? `${t('actions.snowmanCount')}: ${this.snowmenPlaced}/${balance.actions.placeSnowman.maxPerLevel}`
-          : `${(balance.actions[action].cooldownMs / 1000).toFixed(0)} ${t('actions.sec')}`;
-      this.details[index].setText(detail);
+      this.costs[index].setText(`❄ ${balance.actions[action].cost}  ·  ${(balance.actions[action].cooldownMs / 1000).toFixed(0)} ${t('actions.sec')}${action === 'placeSnowman' ? `  ·  ${this.snowmenPlaced}/${balance.actions.placeSnowman.maxPerLevel}` : ''}`);
     });
   }
 

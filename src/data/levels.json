@@ -10,8 +10,8 @@
         "kind": "tree"
       },
       {
-        "x": 2,
-        "y": 1,
+        "x": 3,
+        "y": 3,
         "kind": "nora"
       },
       {
@@ -31,7 +31,7 @@
     },
     "timeLimitSec": 60,
     "spawn": {
-      "firstMs": 2000,
+      "firstMs": 4000,
       "intervalMs": 8000,
       "minIntervalMs": 2500,
       "accel": 0.88,
@@ -110,7 +110,7 @@
     },
     "timeLimitSec": 60,
     "spawn": {
-      "firstMs": 2000,
+      "firstMs": 4000,
       "intervalMs": 7000,
       "minIntervalMs": 2500,
       "accel": 0.88,
@@ -199,7 +199,7 @@
     },
     "timeLimitSec": 60,
     "spawn": {
-      "firstMs": 2000,
+      "firstMs": 4000,
       "intervalMs": 7000,
       "minIntervalMs": 2200,
       "accel": 0.88,
@@ -300,7 +300,7 @@
     },
     "timeLimitSec": 75,
     "spawn": {
-      "firstMs": 2000,
+      "firstMs": 4000,
       "intervalMs": 6500,
       "minIntervalMs": 2000,
       "accel": 0.88,

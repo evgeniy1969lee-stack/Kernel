@@ -16,7 +16,7 @@ import { CameraController } from '../ui/CameraController';
 import { createShanyrakTexture } from '../ui/easter/shanyrakTile';
 import { HUD } from '../ui/HUD';
 import { finishGesture, updateGesture, type DirectionVector, type Gesture } from '../ui/input/gesture';
-import { actionForKey, directionForKey, HeldKeys, isApplyKey, isGameKey } from '../ui/input/keyboard';
+import { directionForKey, HeldKeys, isApplyKey, isGameKey } from '../ui/input/keyboard';
 import { deferTouchEndCleanup } from '../ui/input/touchEndCleanup';
 import { ISO_FIELD_AREA, isoDepth, isoLayoutFor, screenToTile, tileToScreen, type IsoLayout } from '../ui/iso';
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from '../ui/layout';
@@ -155,9 +155,8 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (event.repeat) return;
-    const action = actionForKey(event);
-    if (action) this.actionBar.toggle(action);
-    else if (isApplyKey(event)) this.applyFacing();
+    // Клавиши 1–4 обрабатывает сама ActionBar (actionForKey нужен только для preventDefault).
+    if (isApplyKey(event)) this.applyFacing();
   };
   private readonly onKeyUp = (event: KeyboardEvent): void => {
     if (!directionForKey(event)) return;

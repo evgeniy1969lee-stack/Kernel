@@ -21,3 +21,19 @@ describe('автопрохождение 5 уровней (фиксирован�
     });
   }
 });
+
+describe('медленный игрок: реакция раз в 0,5 с (средний человек)', () => {
+  for (const def of LEVELS) {
+    it(`уровень ${def.id}: проходим в лимит времени, ёлка не гибнет`, () => {
+      const state = LevelLoader.load(def.id);
+      const limit = state.rules.timeLimitMs!;
+      for (let i = 0; state.status === 'playing' && i < limit / TICK_MS + 10; i++) {
+        if (i % 10 === 0) botAct(state);
+        tick(state, TICK_MS);
+      }
+      console.log(`slow level ${def.id}: ${state.status} t=${state.timeMs / 1000}s hearts=${state.hearts}`);
+      expect(state.status).toBe('won');
+      expect(state.hearts).toBeGreaterThanOrEqual(def.minHeartsToWin ?? 1);
+    });
+  }
+});

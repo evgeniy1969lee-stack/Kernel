@@ -70,7 +70,7 @@
   "hud.time": "Time",
   "actions.apply": "Use",
   "actions.sec": "s",
-  "hint.level.1": "Walk: WASD or arrows. 1–4 pick an action, Space uses it. Push a mouse onto ice, then hit it with a snowball. On phone: tap to walk, swipe for a snowball.",
+  "hint.level.1": "Walk: WASD. 1–4 pick action, Space uses it. Push a mouse onto ice, then snowball it. Phone: tap to walk, swipe to throw.",
   "hint.title": "Hint",
   "pause.hint": "Esc — resume",
   "warning.lastHeart": "Last heart left!",

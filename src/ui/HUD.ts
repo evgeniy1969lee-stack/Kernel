@@ -114,7 +114,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.snowValue = scene.add
       .text(548, 71, '', {
         fontFamily: typography.bodyFontFamily,
-        fontSize: '14px',
+        fontSize: '18px',
         fontStyle: 'bold',
         color: '#dff6ff',
         stroke: '#0c2138',
@@ -129,7 +129,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.levelLabel = scene.add
       .text(680, 30, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '13px',
+        fontSize: '16px',
         fontStyle: 'bold',
         color: '#e8d4ad',
       })
@@ -149,7 +149,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.scoreLabel = scene.add
       .text(832, 30, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '13px',
+        fontSize: '16px',
         fontStyle: 'bold',
         color: '#e8d4ad',
       })
@@ -171,7 +171,7 @@ export class HUD extends Phaser.GameObjects.Container {
     this.turnText = scene.add
       .text(756, 98, '', {
         fontFamily: typography.fontFamily,
-        fontSize: '15px',
+        fontSize: '21px',
         fontStyle: 'bold',
         color: '#341d11',
       })
@@ -300,8 +300,8 @@ export class HUD extends Phaser.GameObjects.Container {
   private drawTurnPlaque(cx: number, cy: number, withChains: boolean): void {
     const g = this.turnPlaque;
     g.clear();
-    const w = 136;
-    const h = 24;
+    const w = 208;
+    const h = 32;
     const left = cx - w / 2;
     const top = cy - h / 2;
 
@@ -355,16 +355,16 @@ export class HUD extends Phaser.GameObjects.Container {
       ? Math.max(0, Math.min(totalHearts, Math.floor(state.hearts)))
       : 0;
 
-    // Сердца-иконки на сетке 8 px: шаг 72, размер 32. На последнем сердце — пульс.
-    const heartStartX = 280;
-    const heartY = 32;
-    const heartStep = 72;
+    // Сердца-иконки на сетке 8 px: шаг 56, размер 24. На последнем сердце — пульс.
+    const heartStartX = 272;
+    const heartY = 30;
+    const heartStep = 56;
     const lastHeart = filled === 1;
     const pulse = lastHeart ? 1 + 0.18 * Math.sin(state.timeMs / 140) : 1;
     this.healthSegments.clear();
     for (let i = 0; i < totalHearts; i++) {
       const cx = heartStartX + i * heartStep;
-      drawHeart(this.healthSegments, cx, heartY, i < filled ? (lastHeart ? 32 * pulse : 32) : 32, i < filled, lastHeart && i < filled);
+      drawHeart(this.healthSegments, cx, heartY, i < filled ? (lastHeart ? 24 * pulse : 24) : 24, i < filled, lastHeart && i < filled);
     }
 
     // 2. Морозная полоса Снега + число X/8
